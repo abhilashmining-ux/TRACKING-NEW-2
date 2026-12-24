@@ -1,0 +1,8 @@
+{
+  "appId": "com.idletrack.app",
+  "appName": "IdleTrack",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
