@@ -1,17 +1,15 @@
 {
-  "name": "idletrack-android",
-  "version": "1.0.0",
+  "name": "tipper-route-recorder",
+  "version": "1.4.0",
+  "description": "GPS Route & Idle-Time Recorder for Tipper Fleet Operations",
   "private": true,
-  "description": "IdleTrack \u2014 Route & Idle Time Recorder (Android APK via Capacitor)",
-  "scripts": {
-    "cap:sync": "npx cap sync android",
-    "cap:open": "npx cap open android"
-  },
   "dependencies": {
-    "@capacitor/android": "^6.1.2",
-    "@capacitor/core": "^6.1.2"
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.1",
+    "@capacitor/share": "^6.0.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.2"
+    "@capacitor/cli": "^6.2.0"
   }
 }
