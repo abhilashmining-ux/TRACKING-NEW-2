@@ -2,1569 +2,1489 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>IdleTrack — Route &amp; Idle Time Recorder</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <title>Tipper Route Recorder</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              500: '#2563eb',
-              600: '#1d4ed8',
-              700: '#1e40af'
-            }
-          }
-        }
-      }
-    };
-  </script>
   <style>
-    html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
-    .tabular { font-variant-numeric: tabular-nums; }
-    .leaflet-container { font-family: 'Inter', system-ui, sans-serif; z-index: 1; }
-    .pulse-dot { animation: pulseRing 1.6s ease-out infinite; }
-    @keyframes pulseRing {
-      0% { transform: scale(0.95); opacity: 0.9; }
-      50% { transform: scale(1.25); opacity: 0.45; }
-      100% { transform: scale(0.95); opacity: 0.9; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #263449;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --amber-dark: #d97706;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --radius: 14px;
     }
-    .idle-pin {
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 9999px; font-weight: 700; font-size: 11px; color: #fff;
-      border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
     }
-    .toast-enter { animation: slideUp 0.22s ease-out; }
-    @keyframes slideUp {
-      from { transform: translateY(12px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+    .app {
+      display: flex; flex-direction: column; height: 100vh; max-width: 680px; margin: 0 auto;
     }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; background: #0b1120; border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      display: grid; place-items: center; font-weight: 800; color: #0f172a; font-size: 15px;
+    }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.1; }
+    .brand small { color: var(--muted); font-size: 11px; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px;
+      background: var(--card2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .badge.moving { background: rgba(16,185,129,.18); color: #34d399; border-color: rgba(16,185,129,.45); }
+    .badge.idle { background: rgba(245,158,11,.2); color: #fbbf24; border-color: rgba(245,158,11,.5); }
+    .badge.paused { background: rgba(59,130,246,.2); color: #93c5fd; border-color: rgba(59,130,246,.5); }
+    .badge.rec { background: rgba(239,68,68,.2); color: #fca5a5; border-color: rgba(239,68,68,.5); }
+
+    main { flex: 1; overflow-y: auto; padding: 12px 12px 84px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); font-weight: 700; margin: 0 0 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--amber); }
+
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kpi {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 11px;
+      padding: 9px 8px; text-align: center;
+    }
+    .kpi .val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .kpi .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+    .kpi.amber .val { color: #fbbf24; }
+    .kpi.green .val { color: #34d399; }
+
+    .map-wrap {
+      position: relative; height: 270px; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); background: #0b1120;
+    }
+    .map-el { width: 100%; height: 100%; }
+    .layer-switch {
+      position: absolute; top: 8px; right: 8px; z-index: 600;
+      display: flex; gap: 4px; background: rgba(15,23,42,.86); padding: 3px;
+      border-radius: 9px; border: 1px solid var(--border);
+    }
+    .layer-btn {
+      border: 0; background: transparent; color: var(--muted); font-size: 11px;
+      padding: 5px 8px; border-radius: 6px; font-weight: 600; cursor: pointer;
+    }
+    .layer-btn.active { background: var(--amber); color: #0f172a; }
+    .map-msg {
+      position: absolute; bottom: 8px; left: 8px; z-index: 600;
+      background: rgba(15,23,42,.86); color: var(--muted); font-size: 11px;
+      padding: 4px 8px; border-radius: 7px; border: 1px solid var(--border);
+    }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; min-width: 96px; border: 0; border-radius: 11px;
+      padding: 12px 10px; font-weight: 700; font-size: 13px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: opacity .15s;
+    }
+    .btn:active { opacity: 0.8; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-amber { background: var(--amber); color: #0f172a; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 7px 10px; font-size: 12px; min-width: auto; border-radius: 9px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--amber); color: #0f172a; border-color: var(--amber); }
+
+    .trip-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+    }
+    .trip-item.selected { border-color: var(--amber); background: rgba(245,158,11,.08); }
+    .trip-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .trip-title { font-weight: 700; font-size: 14px; }
+    .trip-meta { font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .stop-row {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 7px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .stop-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .stop-time { color: var(--amber); }
+
+    .replay-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .replay-bar input[type=range] { flex: 1; padding: 0; accent-color: var(--amber); }
+
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 680px; background: #0b1120; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr); z-index: 900;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .nav-btn {
+      border: 0; background: transparent; color: var(--muted); padding: 11px 6px;
+      font-size: 11px; font-weight: 700; cursor: pointer; display: flex;
+      flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-btn.active { color: var(--amber); }
+    .toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #f8fafc; border: 1px solid var(--amber);
+      padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      z-index: 1200; opacity: 0; pointer-events: none; transition: opacity .2s;
+      max-width: 92%; text-align: center;
+    }
+    .toast.show { opacity: 1; }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .divider { height: 1px; background: var(--border); margin: 10px 0; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
-  <!-- Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <img src="./icon-192.png" alt="IdleTrack icon" class="w-9 h-9 rounded-xl shadow-sm shrink-0 object-cover border border-slate-200" />
-        <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight truncate">IdleTrack</h1>
-          <p class="text-[11px] text-slate-500 leading-tight truncate">Route &amp; Idle Time Recorder</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-          <span id="sourceBadgeText">Standby</span>
-        </span>
-        <button id="muteBtn" type="button" title="Toggle idle alert sound" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition">
-          <i data-lucide="volume-2" class="w-4 h-4"></i>
-        </button>
-        <button id="settingsBtn" type="button" title="Idle detection settings" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-        </button>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">TR</div>
+      <div>
+        <h1>Tipper Route Recorder</h1>
+        <small id="wakeStatus">Wake Lock: Ready</small>
       </div>
     </div>
+    <span id="statusBadge" class="badge">STANDBY</span>
   </header>
 
-  <main class="max-w-5xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3">
-    <!-- Live Status Banner + Primary Controls -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div id="statusIndicator" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm tracking-wide uppercase">
-            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-            <span id="statusLabel">READY</span>
+  <main>
+    <!-- RECORD TAB -->
+    <section id="tab-record" class="tab-panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>Tipper Details</span>
+          <span id="gpsAccBadge" style="color:var(--muted);font-weight:600">GPS: -- m</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px">
+          <div>
+            <label>Tipper No. *</label>
+            <input id="tipperNo" type="text" placeholder="e.g. AP39-TV-1024" />
           </div>
-          <div class="min-w-0">
-            <div class="flex items-baseline gap-1.5">
-              <span id="liveSpeed" class="text-xl sm:text-2xl font-extrabold tabular text-slate-900">0.0</span>
-              <span class="text-xs font-medium text-slate-500">km/h</span>
-            </div>
-            <p id="liveAccuracy" class="text-[11px] text-slate-500 truncate">Threshold: &lt; <span id="inlineSpeedThresh">2</span> km/h for <span id="inlineMinIdle">30</span>s</p>
+          <div>
+            <label>Contractor (Type or pick)</label>
+            <input id="contractor" type="text" list="contractorList" placeholder="e.g. KKR or custom" value="KKR" />
+            <datalist id="contractorList">
+              <option value="KKR"></option>
+              <option value="SLE"></option>
+              <option value="MKT"></option>
+              <option value="SSC"></option>
+              <option value="SSSC"></option>
+              <option value="VRL"></option>
+              <option value="EV"></option>
+            </datalist>
           </div>
         </div>
-
-        <!-- Live Current Idle Timer (highlighted when idle) -->
-        <div id="currentIdleBox" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-right min-w-[130px] transition-colors">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Current Idle</div>
-          <div id="currentIdleTimer" class="text-lg sm:text-xl font-extrabold tabular text-slate-700">00:00:00</div>
+        <div class="grid-2">
+          <div>
+            <label>Shift</label>
+            <select id="shiftSel">
+              <option>06:00–18:00</option>
+              <option>06:00–22:00</option>
+              <option>Night</option>
+            </select>
+          </div>
+          <div>
+            <label>Route / Material Note</label>
+            <input id="routeNote" type="text" placeholder="e.g. Block 1 → Crusher" />
+          </div>
         </div>
       </div>
 
-      <!-- Optional Label + Quick Action Buttons -->
-      <div class="flex flex-col sm:flex-row gap-2">
-        <input id="tripNameInput" type="text" placeholder="Route or Vehicle label (optional, e.g. Morning Trip)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
-        <div class="flex flex-wrap gap-2">
-          <button id="startGpsBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]">
-            <i data-lucide="navigation" class="w-4 h-4"></i>
-            <span>Start GPS</span>
-          </button>
-          <button id="demoBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]">
-            <i data-lucide="play-circle" class="w-4 h-4"></i>
-            <span>Demo Route</span>
-          </button>
-          <button id="pauseBtn" type="button" class="hidden inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]">
-            <i data-lucide="pause" class="w-4 h-4"></i>
-            <span id="pauseBtnText">Pause</span>
-          </button>
-          <button id="manualIdleBtn" type="button" class="hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-sm font-semibold transition active:scale-[0.98]">
-            <i data-lucide="timer" class="w-4 h-4"></i>
-            <span id="manualIdleText">Mark Idle</span>
-          </button>
-          <button id="stopSaveBtn" type="button" class="hidden inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]">
-            <i data-lucide="square" class="w-4 h-4"></i>
-            <span>Stop &amp; Save</span>
-          </button>
+      <div class="card">
+        <div class="kpis">
+          <div class="kpi"><div class="val" id="kpiDist">0.00</div><div class="lbl">Dist (km)</div></div>
+          <div class="kpi"><div class="val" id="kpiTotal">00:00</div><div class="lbl">Total</div></div>
+          <div class="kpi green"><div class="val" id="kpiMove">00:00</div><div class="lbl">Moving</div></div>
+          <div class="kpi amber"><div class="val" id="kpiIdle">00:00</div><div class="lbl">Idle Time</div></div>
+          <div class="kpi"><div class="val" id="kpiSpeed">0.0</div><div class="lbl">Speed km/h</div></div>
+          <div class="kpi"><div class="val" id="kpiStops">0</div><div class="lbl">Idle Stops</div></div>
         </div>
       </div>
 
-      <!-- Viewing Saved Trip Banner -->
-      <div id="viewingSavedBanner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
-        <div class="flex items-center gap-2 min-w-0">
-          <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
-          <span class="truncate">Viewing saved trip: <strong id="viewingSavedName"></strong></span>
+      <div class="card" style="padding:8px">
+        <div class="map-wrap">
+          <div id="liveMap" class="map-el"></div>
+          <div class="layer-switch">
+            <button class="layer-btn active" data-map="live" data-layer="street">Street</button>
+            <button class="layer-btn" data-map="live" data-layer="sat">Sat</button>
+            <button class="layer-btn" data-map="live" data-layer="terrain">Terrain</button>
+          </div>
+          <div class="map-msg" id="liveCoords">Ready — enter Tipper No. & start</div>
         </div>
-        <button id="exitSavedViewBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold hover:bg-blue-100 shrink-0 transition">New Trip</button>
+      </div>
+
+      <div class="card">
+        <div class="btn-row" style="margin-bottom:8px">
+          <button id="btnStart" class="btn btn-amber">▶ Start GPS</button>
+          <button id="btnDemo" class="btn btn-blue">⚡ Demo Haul</button>
+        </div>
+        <div class="btn-row">
+          <button id="btnPause" class="btn btn-ghost" disabled>⏸ Pause</button>
+          <button id="btnManualIdle" class="btn btn-ghost" disabled>⏱ Mark Idle</button>
+          <button id="btnAddStop" class="btn btn-ghost" disabled>📍 Add Note</button>
+          <button id="btnStop" class="btn btn-red" disabled>■ Save Trip</button>
+        </div>
+      </div>
+
+      <div class="card" id="idleTagCard">
+        <div class="card-title">
+          <span>Current Idle Reason</span>
+          <span id="activeIdleTimer" style="color:var(--amber)">--</span>
+        </div>
+        <div class="chips" id="liveReasonChips"></div>
       </div>
     </section>
 
-    <!-- KPI Grid -->
-    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
-      <div class="bg-amber-50 rounded-xl border border-amber-200 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-amber-800">
-          <i data-lucide="clock-alert" class="w-3.5 h-3.5"></i>
-          <span>Total Idle</span>
+    <!-- REVIEW TAB -->
+    <section id="tab-review" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Saved Trips</span>
+          <span id="tripCount">0 trips</span>
         </div>
-        <div id="kpiIdleTime" class="mt-1 text-lg font-extrabold tabular text-amber-900">00:00:00</div>
+        <div class="grid-2" style="margin-bottom:10px">
+          <input id="filterQuery" type="text" placeholder="Search Tipper No..." />
+          <input id="filterContractor" type="text" list="contractorList" placeholder="Filter contractor..." />
+        </div>
+        <div class="btn-row" style="margin-bottom:10px">
+          <label class="btn btn-blue btn-sm" style="margin:0;cursor:pointer;flex:1">
+            + Import GPX / KML / CSV
+            <input id="inpImportRoute" type="file" accept=".gpx,.kml,.csv,.txt" style="display:none" />
+          </label>
+        </div>
+        <div id="tripList"></div>
       </div>
-      <div class="bg-amber-50/70 rounded-xl border border-amber-200/80 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-amber-800">
-          <i data-lucide="percent" class="w-3.5 h-3.5"></i>
-          <span>Idle Ratio</span>
+
+      <div class="card" id="reviewDetail" style="display:none">
+        <div class="card-title">
+          <span id="revTitle">Route Review</span>
+          <div style="display:flex;gap:6px">
+            <button id="btnEditTrip" class="btn btn-ghost btn-sm">Edit</button>
+            <button id="btnDelTrip" class="btn btn-red btn-sm">Delete</button>
+          </div>
         </div>
-        <div id="kpiIdlePct" class="mt-1 text-lg font-extrabold tabular text-amber-900">0.0%</div>
-      </div>
-      <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
-          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
-          <span>Moving Time</span>
+        <div class="kpis" style="margin-bottom:8px">
+          <div class="kpi"><div class="val" id="revDist">0.00</div><div class="lbl">km</div></div>
+          <div class="kpi green"><div class="val" id="revMove">00:00</div><div class="lbl">Moving</div></div>
+          <div class="kpi amber"><div class="val" id="revIdle">00:00</div><div class="lbl">Idle</div></div>
         </div>
-        <div id="kpiMovingTime" class="mt-1 text-lg font-extrabold tabular text-emerald-900">00:00:00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-          <i data-lucide="timer" class="w-3.5 h-3.5"></i>
-          <span>Elapsed</span>
+        <div class="kpis" style="margin-bottom:10px">
+          <div class="kpi"><div class="val" id="revTotalDur">00:00</div><div class="lbl">Total Time</div></div>
+          <div class="kpi"><div class="val" id="revAvgSpd">0.0</div><div class="lbl">Avg km/h</div></div>
+          <div class="kpi"><div class="val" id="revIdlePct">0%</div><div class="lbl">Idle %</div></div>
         </div>
-        <div id="kpiElapsed" class="mt-1 text-lg font-extrabold tabular text-slate-900">00:00:00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
-          <span>Distance</span>
+        <div class="map-wrap">
+          <div id="reviewMap" class="map-el"></div>
+          <div class="layer-switch">
+            <button class="layer-btn active" data-map="rev" data-layer="street">Street</button>
+            <button class="layer-btn" data-map="rev" data-layer="sat">Sat</button>
+            <button class="layer-btn" data-map="rev" data-layer="terrain">Terrain</button>
+          </div>
+          <div class="map-msg" id="revStatus">Select play to replay route</div>
         </div>
-        <div class="mt-1 text-lg font-extrabold tabular text-slate-900"><span id="kpiDistance">0.00</span> <span class="text-xs font-medium text-slate-500">km</span></div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-          <i data-lucide="octagon-pause" class="w-3.5 h-3.5"></i>
-          <span>Idle Stops</span>
+        <div class="replay-bar" style="flex-wrap:wrap">
+          <button id="btnReplayPrev" class="btn btn-ghost btn-sm" title="Step back">⏮</button>
+          <button id="btnReplay" class="btn btn-amber btn-sm">▶ Replay</button>
+          <button id="btnReplayNext" class="btn btn-ghost btn-sm" title="Step forward">⏭</button>
+          <button id="btnReplayFollow" class="btn btn-blue btn-sm" title="Auto-pan map">◎ Follow</button>
+          <select id="replaySpeed" style="width:64px;padding:6px;font-size:12px;margin-left:auto">
+            <option value="1">1x</option>
+            <option value="3" selected>3x</option>
+            <option value="8">8x</option>
+          </select>
         </div>
-        <div class="mt-1 flex items-baseline gap-1.5">
-          <span id="kpiStops" class="text-lg font-extrabold tabular text-slate-900">0</span>
-          <span class="text-[11px] text-slate-500 truncate">avg <span id="kpiAvgSpeed" class="tabular">0.0</span> km/h</span>
+        <div class="replay-bar">
+          <input id="replaySlider" type="range" min="0" max="0" value="0" />
+          <span id="replayStepLbl" style="font-size:11px;color:var(--muted);min-width:52px;text-align:right">0 / 0</span>
         </div>
+        <div style="margin-top:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px">
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px;font-weight:700">
+            <span>SPEED PROFILE (km/h)</span>
+            <span id="chartMaxLbl">Max: -- km/h</span>
+          </div>
+          <svg id="speedChart" viewBox="0 0 320 76" style="width:100%;height:76px;display:block"></svg>
+          <div style="display:flex;gap:12px;font-size:10px;color:var(--muted);margin-top:4px">
+            <span><b style="color:#10b981">━</b> Moving</span>
+            <span><b style="color:#f59e0b">━</b> Slow / Idle</span>
+            <span><b style="color:#94a3b8">┄</b> Idle Threshold</span>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="card-title"><span>Save to Device Storage & Share</span></div>
+        <div class="btn-row" style="flex-wrap:wrap">
+          <button id="btnExpCSV" class="btn btn-ghost btn-sm">Save CSV</button>
+          <button id="btnExpGPX" class="btn btn-ghost btn-sm">Save GPX</button>
+          <button id="btnExpKML" class="btn btn-ghost btn-sm">Save KML</button>
+          <button id="btnExpJSON" class="btn btn-ghost btn-sm">Save JSON</button>
+          <button id="btnShareTrip" class="btn btn-blue btn-sm">Share CSV</button>
+        </div>
+        <p id="exportStatusHint" class="hint" style="margin:6px 0 0">APK saves files to <strong>Documents/TipperRouteRecorder/</strong> (browser downloads normally).</p>
+        <div class="divider"></div>
+        <div class="card-title"><span>Idle Stops (Tap reason to edit)</span></div>
+        <div id="idleStopsList"></div>
       </div>
     </section>
 
-    <!-- Main Tab Navigation -->
-    <div class="flex items-center justify-between gap-2 flex-wrap">
-      <nav class="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm" aria-label="Views">
-        <button data-tab="map" type="button" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-slate-900 text-white">Map &amp; Live</button>
-        <button data-tab="stops" type="button" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
-          Idle Stops (<span id="tabStopsCount">0</span>)
-        </button>
-        <button data-tab="history" type="button" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100">
-          History (<span id="tabHistoryCount">0</span>)
-        </button>
-      </nav>
-
-      <!-- Export Toolbar -->
-      <div class="flex items-center gap-1.5">
-        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i><span>CSV</span>
-        </button>
-        <button id="exportGpxBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="map" class="w-3.5 h-3.5"></i><span>GPX</span>
-        </button>
-        <button id="copyReportBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Tab 1: Map & Live -->
-    <section id="tabPanelMap" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-3 py-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
-          <span class="inline-flex items-center gap-1"><span class="w-3 h-1 rounded-full bg-emerald-500"></span>Moving</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white shadow"></span>Idle Stop</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 border border-white shadow"></span>Current</span>
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <div class="card-title"><span>GPS & Idle Detection</span></div>
+        <div style="margin-bottom:10px">
+          <label>GPS Accuracy Mode</label>
+          <select id="setAccuracy">
+            <option value="high">High Accuracy (~5 m, best for haul roads)</option>
+            <option value="balanced" selected>Balanced (~10 m, recommended)</option>
+            <option value="battery">Battery Saver (~30 m, all-day shifts)</option>
+          </select>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button id="layerToggleBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Satellite</button>
-          <button id="followToggleBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition">Follow: On</button>
-          <button id="fitRouteBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Fit Route</button>
+        <div class="grid-2" style="margin-bottom:10px">
+          <div>
+            <label>Idle Speed Threshold (km/h)</label>
+            <input id="setIdleSpeed" type="number" step="0.5" min="0.5" max="15" value="2.0" />
+          </div>
+          <div>
+            <label>Min Idle Duration (sec)</label>
+            <input id="setMinIdle" type="number" step="5" min="5" max="300" value="15" />
+          </div>
         </div>
+        <button id="btnSaveSettings" class="btn btn-amber" style="width:100%">Save Settings</button>
       </div>
 
-      <div id="map" class="w-full h-[360px] sm:h-[420px] bg-slate-100"></div>
-
-      <!-- Moving vs Idle Breakdown Bar -->
-      <div class="p-3 sm:p-4 border-t border-slate-100 space-y-2">
-        <div class="flex items-center justify-between text-xs font-medium">
-          <span class="text-slate-600">Moving vs. Idle Split</span>
-          <span id="splitSummaryText" class="tabular text-slate-700">Moving 0% · Idle 0%</span>
+      <div class="card">
+        <div class="card-title"><span>Storage Access & Saved Files</span></div>
+        <p class="hint" style="margin:0 0 8px">
+          Export folder on Android: <strong>Documents/TipperRouteRecorder/</strong>
+        </p>
+        <div class="btn-row" style="margin-bottom:8px">
+          <button id="btnReqStorage" class="btn btn-amber btn-sm">Grant Storage Access</button>
+          <button id="btnRefreshFiles" class="btn btn-ghost btn-sm">Refresh List</button>
         </div>
-        <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
-          <div id="movingBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
-          <div id="idleBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span id="gpsCoordText" class="tabular">Waiting for GPS or Demo Route…</span>
-          <span id="demoSpeedWrap" class="hidden inline-flex items-center gap-1.5">
-            <span>Demo speed:</span>
-            <button data-simspeed="1" type="button" class="sim-speed-btn px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">1x</button>
-            <button data-simspeed="4" type="button" class="sim-speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-semibold">4x</button>
-            <button data-simspeed="10" type="button" class="sim-speed-btn px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">10x</button>
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tab 2: Idle Stops Log -->
-    <section id="tabPanelStops" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">Idle Stops Log</h2>
-          <p class="text-[11px] text-slate-500">Tag each stop with a reason and tap a card to focus it on the map.</p>
-        </div>
-        <select id="reasonFilterSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-          <option value="ALL">All Reasons</option>
-        </select>
+        <div id="savedFilesList" class="hint">No exported files recorded yet.</div>
       </div>
 
-      <!-- Reason Summary Chips -->
-      <div id="reasonSummaryRow" class="flex flex-wrap gap-1.5"></div>
-
-      <!-- List -->
-      <div id="idleStopsList" class="space-y-2"></div>
-    </section>
-
-    <!-- Tab 3: Saved Trips History -->
-    <section id="tabPanelHistory" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">Saved Trips</h2>
-          <p class="text-[11px] text-slate-500">Stored locally in this browser on your device.</p>
+      <div class="card">
+        <div class="card-title"><span>Backup & Data</span></div>
+        <div class="btn-row">
+          <button id="btnBackupAll" class="btn btn-ghost btn-sm">Export All JSON</button>
+          <label class="btn btn-ghost btn-sm" style="margin:0;cursor:pointer">
+            Import JSON
+            <input id="inpRestore" type="file" accept=".json" style="display:none" />
+          </label>
+          <button id="btnResetSamples" class="btn btn-ghost btn-sm">Load Samples</button>
         </div>
-        <button id="clearHistoryBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 transition">Clear All</button>
       </div>
-      <div id="historyList" class="space-y-2"></div>
+
+      <div class="card">
+        <div class="card-title"><span>Android Phone Tips</span></div>
+        <p class="hint" style="margin:0">
+          • Allow <strong>Location → Precise location</strong> for accurate speed and haul path.<br/>
+          • Keep this app open during recording; <strong>Screen Wake Lock</strong> prevents sleep automatically.<br/>
+          • Set Android Battery Saver for Tipper Route Recorder to <strong>No restrictions</strong>.<br/>
+          • GPS math and idle timers work offline; internet is only needed to load map tiles.
+        </p>
+      </div>
     </section>
   </main>
 
-  <!-- Settings Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-4 sm:p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">Idle Detection Settings</h3>
-        <button id="closeSettingsBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="record">
+      <span>●</span><span>Record</span>
+    </button>
+    <button class="nav-btn" data-tab="review">
+      <span>↺</span><span>Review</span>
+    </button>
+    <button class="nav-btn" data-tab="settings">
+      <span>⚙</span><span>Settings</span>
+    </button>
+  </nav>
+</div>
 
-      <div class="space-y-3 text-sm">
-        <div>
-          <div class="flex justify-between mb-1">
-            <label for="settingSpeedThresh" class="font-medium text-slate-700">Idle Speed Threshold</label>
-            <span class="font-bold tabular text-slate-900"><span id="settingSpeedVal">2</span> km/h</span>
-          </div>
-          <input id="settingSpeedThresh" type="range" min="1" max="8" step="1" value="2" class="w-full accent-blue-600" />
-          <p class="text-[11px] text-slate-500">Speed below this counts as stopped/idling.</p>
-        </div>
+<div id="toast" class="toast"></div>
 
-        <div>
-          <label for="settingMinIdle" class="block font-medium text-slate-700 mb-1">Minimum Stop Duration to Log</label>
-          <select id="settingMinIdle" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
-            <option value="10">10 seconds (sensitive)</option>
-            <option value="15">15 seconds</option>
-            <option value="30" selected>30 seconds (recommended)</option>
-            <option value="60">1 minute</option>
-            <option value="120">2 minutes</option>
-            <option value="300">5 minutes</option>
-          </select>
-        </div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+  const REASONS = ['Loading Wait', 'Crusher Queue', 'Traffic', 'Breakdown', 'Fuel / Check', 'Blasting Halt', 'Tea / Break', 'Other'];
+  const STORE_TRIPS = 'trr_trips_v1';
+  const STORE_CFG = 'trr_cfg_v1';
 
-        <div>
-          <label for="settingAlertSec" class="block font-medium text-slate-700 mb-1">Long-Idle Alert</label>
-          <select id="settingAlertSec" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
-            <option value="0">Off</option>
-            <option value="60">After 1 minute</option>
-            <option value="120">After 2 minutes</option>
-            <option value="180">After 3 minutes</option>
-            <option value="300" selected>After 5 minutes</option>
-            <option value="600">After 10 minutes</option>
-          </select>
-        </div>
+  const TILE_URLS = {
+    street: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    terrain: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png'
+  };
 
-        <div>
-          <label for="settingMaxAcc" class="block font-medium text-slate-700 mb-1">GPS Accuracy Filter</label>
-          <select id="settingMaxAcc" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm">
-            <option value="30">Strict (&lt; 30 m)</option>
-            <option value="60">Balanced (&lt; 60 m)</option>
-            <option value="100" selected>Standard (&lt; 100 m)</option>
-            <option value="250">Permissive (&lt; 250 m)</option>
-          </select>
-        </div>
-      </div>
+  let cfg = Object.assign({ accuracy: 'balanced', idleSpeed: 2.0, minIdleSec: 15 }, JSON.parse(localStorage.getItem(STORE_CFG) || '{}'));
+  let trips = JSON.parse(localStorage.getItem(STORE_TRIPS) || 'null');
 
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">Save Settings</button>
-      </div>
-    </div>
-  </div>
+  // Seed 2 sample CP Mines trips if empty
+  if (!trips || !Array.isArray(trips)) {
+    trips = buildSampleTrips();
+    saveTrips();
+  }
 
-  <!-- Confirmation Modal (replaces confirm()) -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-4 sm:p-5 space-y-3">
-      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm</h3>
-      <p id="confirmMessage" class="text-sm text-slate-600"></p>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="confirmCancelBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-        <button id="confirmOkBtn" type="button" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Confirm</button>
-      </div>
-    </div>
-  </div>
+  // Recording state
+  let recState = 'idle_app'; // idle_app | recording | paused
+  let watchId = null;
+  let demoTimer = null;
+  let tickTimer = null;
+  let wakeLock = null;
+  let currentTrip = null;
+  let isManualIdle = false;
+  let selectedLiveReason = 'Loading Wait';
+  let idleCandidateStart = null;
+  let activeIdle = null;
+  let lastAcceptedPt = null;
 
-  <!-- Toast Container -->
-  <div id="toastWrap" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[calc(100%-24px)] max-w-sm"></div>
+  // Review state
+  let selectedTripId = trips[0] ? trips[0].id : null;
+  let replayIdx = 0;
+  let replayTimer = null;
+  let replayFollow = true;
+  const STORE_FILES = 'trr_saved_files_v1';
+  let savedFiles = [];
+  try { savedFiles = JSON.parse(localStorage.getItem(STORE_FILES) || '[]'); } catch { savedFiles = []; }
+  let revMarker = null;
 
-  <script>
-    (function () {
-      'use strict';
+  // Maps
+  let liveMap, liveTile, liveLine, liveMarker, liveIdleLayer;
+  let revMap, revTile, revLine, revSegLayer, revIdleLayer, revStopLayer;
 
-      const STORAGE_TRIPS_KEY = 'idletrack_saved_trips_v1';
-      const STORAGE_SETTINGS_KEY = 'idletrack_settings_v1';
-      const DEFAULT_CENTER = [15.0489, 78.0968]; // Itikyala, Andhra Pradesh, India
+  function initMaps() {
+    if (typeof L === 'undefined') {
+      document.getElementById('liveCoords').textContent = 'Offline mode: GPS works without map tiles';
+      return;
+    }
+    const startCenter = [15.4215, 78.0812];
+    liveMap = L.map('liveMap', { zoomControl: false }).setView(startCenter, 15);
+    liveTile = L.tileLayer(TILE_URLS.street, { maxZoom: 19 }).addTo(liveMap);
+    liveLine = L.polyline([], { color: '#10b981', weight: 5 }).addTo(liveMap);
+    liveIdleLayer = L.layerGroup().addTo(liveMap);
+    liveMarker = L.circleMarker(startCenter, { radius: 8, color: '#fff', fillColor: '#f59e0b', fillOpacity: 1, weight: 2 }).addTo(liveMap);
 
-      const IDLE_REASONS = [
-        'Waiting',
-        'Loading',
-        'Unloading',
-        'Traffic',
-        'Fuel / Charge',
-        'Break',
-        'Breakdown',
-        'Other'
-      ];
+    revMap = L.map('reviewMap', { zoomControl: false }).setView(startCenter, 15);
+    revTile = L.tileLayer(TILE_URLS.street, { maxZoom: 19 }).addTo(revMap);
+    revLine = L.polyline([], { color: '#10b981', weight: 3, opacity: 0.25 }).addTo(revMap);
+    revSegLayer = L.layerGroup().addTo(revMap);
+    revIdleLayer = L.layerGroup().addTo(revMap);
+    revStopLayer = L.layerGroup().addTo(revMap);
+  }
 
-      // Safe localStorage wrappers
-      function loadJSON(key, fallback) {
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : fallback;
-        } catch (e) {
-          return fallback;
-        }
+  function buildSampleTrips() {
+    const now = Date.now();
+    const mkTrip = (id, tipperNo, contractor, note, shift, offsetMs, coords, idles) => {
+      const pts = coords.map((c, i) => ({
+        lat: c[0], lng: c[1], t: now - offsetMs + i * 20000, spd: c[2], acc: 6
+      }));
+      let dist = 0;
+      for (let i = 1; i < pts.length; i++) dist += haversine(pts[i-1].lat, pts[i-1].lng, pts[i].lat, pts[i].lng);
+      const totalSec = Math.round((pts[pts.length-1].t - pts[0].t) / 1000);
+      const idleSec = idles.reduce((s, x) => s + x.durSec, 0);
+      return {
+        id, tipperNo, contractor, shift, note,
+        startTime: pts[0].t, endTime: pts[pts.length-1].t,
+        distKm: +dist.toFixed(3), totalSec, moveSec: Math.max(0, totalSec - idleSec), idleSec,
+        points: pts, idles, notes: [{ lat: coords[0][0], lng: coords[0][1], t: pts[0].t, text: 'Trip start - Block 1' }]
+      };
+    };
+    return [
+      mkTrip('sample-1', 'AP39-TV-1024', 'KKR', 'Block 1 → Crusher', '06:00–18:00', 7200000, [
+        [15.4202, 78.0785, 0], [15.4206, 78.0794, 14], [15.4212, 78.0806, 21],
+        [15.4218, 78.0819, 18], [15.4224, 78.0830, 0], [15.4224, 78.0830, 0],
+        [15.4229, 78.0841, 16], [15.4235, 78.0852, 22], [15.4238, 78.0860, 0]
+      ], [
+        { id: 'i1', lat: 15.4224, lng: 78.0830, startT: now - 7200000 + 80000, endT: now - 7200000 + 260000, durSec: 180, reason: 'Crusher Queue' },
+        { id: 'i2', lat: 15.4202, lng: 78.0785, startT: now - 7200000, endT: now - 7200000 + 95000, durSec: 95, reason: 'Loading Wait' }
+      ]),
+      mkTrip('sample-2', 'EV-3555E-01', 'EV', 'Block 1 → Stockpile', '06:00–18:00', 14400000, [
+        [15.4198, 78.0790, 0], [15.4205, 78.0802, 16], [15.4213, 78.0815, 24],
+        [15.4219, 78.0825, 0], [15.4227, 78.0836, 19], [15.4231, 78.0847, 15]
+      ], [
+        { id: 'i3', lat: 15.4219, lng: 78.0825, startT: now - 14400000 + 60000, endT: now - 14400000 + 180000, durSec: 120, reason: 'Traffic' }
+      ])
+    ];
+  }
+
+  function saveTrips() { localStorage.setItem(STORE_TRIPS, JSON.stringify(trips)); }
+  function saveCfg() { localStorage.setItem(STORE_CFG, JSON.stringify(cfg)); }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371, toR = d => d * Math.PI / 180;
+    const dLat = toR(lat2 - lat1), dLon = toR(lon2 - lon1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toR(lat1))*Math.cos(toR(lat2))*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+
+  function fmtTime(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  async function requestWakeLock() {
+    if ('wakeLock' in navigator) {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        document.getElementById('wakeStatus').textContent = 'Wake Lock: ON';
+        wakeLock.addEventListener('release', () => {
+          document.getElementById('wakeStatus').textContent = 'Wake Lock: OFF';
+        });
+      } catch (e) {
+        document.getElementById('wakeStatus').textContent = 'Wake Lock: N/A';
       }
-      function saveJSON(key, val) {
-        try {
-          localStorage.setItem(key, JSON.stringify(val));
-        } catch (e) {
-          // Ignore storage quota/sandbox errors
+    }
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(()=>{}); wakeLock = null; }
+    document.getElementById('wakeStatus').textContent = 'Wake Lock: Ready';
+  }
+
+  function setStatus(text, cls) {
+    const b = document.getElementById('statusBadge');
+    b.textContent = text;
+    b.className = 'badge ' + (cls || '');
+  }
+
+  function renderLiveReasonChips() {
+    const wrap = document.getElementById('liveReasonChips');
+    wrap.innerHTML = '';
+    REASONS.forEach(r => {
+      const c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'chip' + (selectedLiveReason === r ? ' active' : '');
+      c.textContent = r;
+      c.onclick = () => {
+        selectedLiveReason = r;
+        if (activeIdle) activeIdle.reason = r;
+        renderLiveReasonChips();
+        toast('Idle reason: ' + r);
+      };
+      wrap.appendChild(c);
+    });
+  }
+
+  function startRecording(isDemo) {
+    const tipperNo = document.getElementById('tipperNo').value.trim().toUpperCase();
+    const contractorVal = document.getElementById('contractor').value.trim().toUpperCase();
+    if (!tipperNo && !isDemo) {
+      toast('Enter Tipper No. first');
+      document.getElementById('tipperNo').focus();
+      return;
+    }
+    if (!contractorVal && !isDemo) {
+      toast('Enter Contractor name first');
+      document.getElementById('contractor').focus();
+      return;
+    }
+    const finalNo = tipperNo || 'DEMO-TIP-01';
+    document.getElementById('tipperNo').value = finalNo;
+
+    currentTrip = {
+      id: 'trip-' + Date.now(),
+      tipperNo: finalNo,
+      contractor: (document.getElementById('contractor').value.trim().toUpperCase() || 'GENERAL'),
+      shift: document.getElementById('shiftSel').value,
+      note: document.getElementById('routeNote').value.trim(),
+      startTime: Date.now(),
+      endTime: null,
+      distKm: 0, totalSec: 0, moveSec: 0, idleSec: 0,
+      points: [], idles: [], notes: []
+    };
+    isManualIdle = false;
+    idleCandidateStart = null;
+    activeIdle = null;
+    lastAcceptedPt = null;
+    recState = 'recording';
+
+    if (liveLine) liveLine.setLatLngs([]);
+    if (liveIdleLayer) liveIdleLayer.clearLayers();
+    requestWakeLock();
+    updateRecButtons();
+    setStatus('RECORDING', 'rec');
+
+    clearInterval(tickTimer);
+    tickTimer = setInterval(updateLiveKPIs, 1000);
+
+    if (isDemo) {
+      startDemoFeed();
+      toast('Demo Haul started');
+    } else {
+      startGPSFeed();
+    }
+  }
+
+  function startGPSFeed() {
+    if (!navigator.geolocation) {
+      toast('GPS not supported on this device');
+      return;
+    }
+    const opts = {
+      enableHighAccuracy: cfg.accuracy !== 'battery',
+      maximumAge: cfg.accuracy === 'high' ? 1000 : 3000,
+      timeout: 15000
+    };
+    watchId = navigator.geolocation.watchPosition(
+      pos => {
+        if (recState !== 'recording') return;
+        const { latitude: lat, longitude: lng, accuracy, speed } = pos.coords;
+        const maxAcc = cfg.accuracy === 'high' ? 25 : cfg.accuracy === 'balanced' ? 45 : 80;
+        document.getElementById('gpsAccBadge').textContent = `GPS: ±${Math.round(accuracy)} m`;
+        if (accuracy > maxAcc) return;
+        let spdKmh = (speed != null && !isNaN(speed)) ? speed * 3.6 : 0;
+        if (lastAcceptedPt && (speed == null || isNaN(speed))) {
+          const dtH = (pos.timestamp - lastAcceptedPt.t) / 3600000;
+          if (dtH > 0) spdKmh = haversine(lastAcceptedPt.lat, lastAcceptedPt.lng, lat, lng) / dtH;
         }
-      }
+        ingestPoint(lat, lng, spdKmh, accuracy, pos.timestamp || Date.now());
+      },
+      err => toast('GPS Error: ' + err.message),
+      opts
+    );
+  }
 
-      // App state
-      const settings = Object.assign({
-        speedThreshKmh: 2,
-        minIdleSec: 30,
-        alertSec: 300,
-        maxAccuracyM: 100,
-        soundEnabled: true
-      }, loadJSON(STORAGE_SETTINGS_KEY, {}));
+  function startDemoFeed() {
+    const path = [
+      [15.4202, 78.0785, 0], [15.4205, 78.0792, 14], [15.4209, 78.0801, 20],
+      [15.4214, 78.0810, 22], [15.4218, 78.0818, 0.5], [15.4218, 78.0818, 0.2],
+      [15.4218, 78.0818, 0.0], [15.4218, 78.0818, 0.1], [15.4218, 78.0818, 0.3],
+      [15.4223, 78.0827, 15], [15.4228, 78.0837, 23], [15.4233, 78.0846, 18],
+      [15.4237, 78.0853, 0.4], [15.4237, 78.0853, 0.0], [15.4237, 78.0853, 0.0]
+    ];
+    let idx = 0;
+    demoTimer = setInterval(() => {
+      if (recState !== 'recording') return;
+      const p = path[idx % path.length];
+      document.getElementById('gpsAccBadge').textContent = 'GPS: Demo ±5 m';
+      ingestPoint(p[0], p[1], p[2], 5, Date.now());
+      idx++;
+    }, 2000);
+  }
 
-      let savedTrips = loadJSON(STORAGE_TRIPS_KEY, []);
-      if (!Array.isArray(savedTrips)) savedTrips = [];
+  function ingestPoint(lat, lng, spdKmh, acc, t) {
+    const pt = { lat, lng, spd: +spdKmh.toFixed(1), acc: Math.round(acc), t };
+    if (lastAcceptedPt) {
+      const d = haversine(lastAcceptedPt.lat, lastAcceptedPt.lng, lat, lng);
+      if (d > 0.002 && d < 1.5) currentTrip.distKm += d;
+    }
+    currentTrip.points.push(pt);
+    lastAcceptedPt = pt;
 
-      // Recording / Viewing session state
-      let mode = 'idle'; // 'idle' | 'gps' | 'demo' | 'viewing'
-      let paused = false;
-      let manualIdle = false;
-      let watchId = null;
-      let tickInterval = null;
-      let simInterval = null;
-      let simSpeed = 4; // 1x, 4x, 10x
-      let simIndex = 0;
-      let simClockMs = 0;
-      let followGps = true;
-      let activeLayer = 'street';
-      let activeTab = 'map';
-      let viewingTripId = null;
-      let alertFiredForCurrentStop = false;
-      let audioCtx = null;
-      let confirmAction = null;
+    document.getElementById('kpiSpeed').textContent = pt.spd.toFixed(1);
+    document.getElementById('liveCoords').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
-      let trip = createEmptyTrip();
+    if (liveMap) {
+      liveLine.addLatLng([lat, lng]);
+      liveMarker.setLatLng([lat, lng]);
+      liveMap.setView([lat, lng], Math.max(liveMap.getZoom(), 15));
+    }
 
-      function createEmptyTrip() {
-        return {
-          id: 'trip_' + Date.now(),
-          name: '',
-          source: 'GPS',
-          startTime: null,
-          endTime: null,
-          elapsedMs: 0,
-          movingMs: 0,
-          idleMs: 0,
-          distanceKm: 0,
-          points: [], // { lat, lng, speedKmh, accuracy, ts, state }
-          idleStops: [], // { id, startTs, endTs, durationMs, lat, lng, reason, note, manual }
-          openStop: null // active idle stop object
+    const belowIdle = isManualIdle || pt.spd <= cfg.idleSpeed;
+    if (belowIdle) {
+      if (!idleCandidateStart) idleCandidateStart = t;
+      const heldSec = (t - idleCandidateStart) / 1000;
+      if (!activeIdle && (isManualIdle || heldSec >= cfg.minIdleSec)) {
+        activeIdle = {
+          id: 'idle-' + t, lat, lng, startT: idleCandidateStart, endT: t,
+          durSec: Math.round(heldSec), reason: selectedLiveReason
         };
+        currentTrip.idles.push(activeIdle);
+        if (liveIdleLayer) {
+          L.circleMarker([lat, lng], { radius: 9, color: '#fbbf24', fillColor: '#f59e0b', fillOpacity: 0.7 }).addTo(liveIdleLayer);
+        }
+        setStatus('IDLE', 'idle');
+      } else if (activeIdle) {
+        activeIdle.endT = t;
+        activeIdle.durSec = Math.round((t - activeIdle.startT) / 1000);
+        setStatus('IDLE', 'idle');
       }
-
-      // State tracker between ticks
-      let lastTickTs = null;
-      let currentSpeedKmh = 0;
-      let lastAccuracyM = null;
-      let lastPoint = null;
-      let currentState = 'READY'; // READY | MOVING | IDLE | PAUSED
-      let pendingIdleStartTs = null;
-      let pendingIdleLatLng = null;
-
-      // Map objects
-      let map = null;
-      let streetLayer = null;
-      let satelliteLayer = null;
-      let routeLayerGroup = null;
-      let stopMarkersGroup = null;
-      let currentMarker = null;
-
-      // Helper: Format duration hh:mm:ss
-      function fmtDuration(ms) {
-        const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
-        const h = Math.floor(totalSec / 3600);
-        const m = Math.floor((totalSec % 3600) / 60);
-        const s = totalSec % 60;
-        return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
+    } else {
+      idleCandidateStart = null;
+      if (activeIdle) {
+        activeIdle.endT = t;
+        activeIdle.durSec = Math.round((t - activeIdle.startT) / 1000);
+        activeIdle = null;
       }
+      setStatus('MOVING', 'moving');
+    }
+  }
 
-      function fmtClock(ts) {
-        if (!ts) return '--:--:--';
-        return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  function updateLiveKPIs() {
+    if (!currentTrip || recState === 'idle_app') return;
+    if (recState === 'recording') {
+      currentTrip.totalSec += 1;
+      if (activeIdle || isManualIdle) {
+        currentTrip.idleSec += 1;
+        document.getElementById('activeIdleTimer').textContent = activeIdle ? fmtDur((Date.now() - activeIdle.startT)/1000) : 'Manual Idle';
+      } else {
+        currentTrip.moveSec += 1;
+        document.getElementById('activeIdleTimer').textContent = '--';
       }
+    }
+    document.getElementById('kpiDist').textContent = currentTrip.distKm.toFixed(2);
+    document.getElementById('kpiTotal').textContent = fmtDur(currentTrip.totalSec);
+    document.getElementById('kpiMove').textContent = fmtDur(currentTrip.moveSec);
+    document.getElementById('kpiIdle').textContent = fmtDur(currentTrip.idleSec);
+    document.getElementById('kpiStops').textContent = currentTrip.idles.length;
+  }
 
-      function fmtDateShort(ts) {
-        if (!ts) return '';
-        return new Date(ts).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-      }
+  function stopAndSave() {
+    if (!currentTrip) return;
+    if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    clearInterval(demoTimer); demoTimer = null;
+    clearInterval(tickTimer); tickTimer = null;
+    releaseWakeLock();
 
-      function haversineKm(lat1, lon1, lat2, lon2) {
-        const R = 6371;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-          Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      }
+    currentTrip.endTime = Date.now();
+    currentTrip.distKm = +currentTrip.distKm.toFixed(3);
+    trips.unshift(currentTrip);
+    saveTrips();
+    selectedTripId = currentTrip.id;
+    currentTrip = null;
+    recState = 'idle_app';
+    isManualIdle = false;
+    activeIdle = null;
+    updateRecButtons();
+    setStatus('STANDBY', '');
+    toast('Trip saved to Review tab');
+    renderTripList();
+    renderReviewDetail();
+  }
 
-      function showToast(msg, type) {
-        const wrap = document.getElementById('toastWrap');
-        const el = document.createElement('div');
-        const styles = {
-          info: 'bg-slate-900 text-white',
-          success: 'bg-emerald-600 text-white',
-          warn: 'bg-amber-500 text-white',
-          error: 'bg-red-600 text-white'
-        };
-        el.className = `toast-enter pointer-events-auto px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${styles[type || 'info']}`;
-        el.textContent = msg;
-        wrap.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transition = 'opacity 0.25s';
-          setTimeout(() => el.remove(), 260);
-        }, 3200);
-      }
+  function updateRecButtons() {
+    const active = recState !== 'idle_app';
+    document.getElementById('btnStart').disabled = active;
+    document.getElementById('btnDemo').disabled = active;
+    document.getElementById('btnPause').disabled = !active;
+    document.getElementById('btnManualIdle').disabled = !active;
+    document.getElementById('btnAddStop').disabled = !active;
+    document.getElementById('btnStop').disabled = !active;
+    document.getElementById('btnPause').textContent = recState === 'paused' ? '▶ Resume' : '⏸ Pause';
+    document.getElementById('btnManualIdle').textContent = isManualIdle ? '▶ End Idle' : '⏱ Mark Idle';
+  }
 
-      function playAlertTone() {
-        if (!settings.soundEnabled) return;
-        try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            audioCtx = new Ctx();
-          }
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          const now = audioCtx.currentTime;
-          [0, 0.22].forEach(offset => {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(offset === 0 ? 740 : 880, now + offset);
-            gain.gain.setValueAtTime(0.001, now + offset);
-            gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now + offset);
-            osc.stop(now + offset + 0.2);
-          });
-        } catch (e) {
-          // Audio blocked or unavailable
+  // Review tab
+  function getFilteredTrips() {
+    const q = document.getElementById('filterQuery').value.trim().toLowerCase();
+    const c = document.getElementById('filterContractor').value.trim();
+    return trips.filter(t => {
+      if (q && !(`${t.tipperNo} ${t.note || ''}`.toLowerCase().includes(q))) return false;
+      if (c && !String(t.contractor || '').toLowerCase().includes(c.toLowerCase())) return false;
+      return true;
+    });
+  }
+
+  function renderTripList() {
+    const list = document.getElementById('tripList');
+    const items = getFilteredTrips();
+    document.getElementById('tripCount').textContent = `${items.length} trip${items.length === 1 ? '' : 's'}`;
+    if (!items.length) {
+      list.innerHTML = '<div class="hint">No saved trips match your filter.</div>';
+      document.getElementById('reviewDetail').style.display = 'none';
+      return;
+    }
+    list.innerHTML = items.map(t => `
+      <div class="trip-item ${t.id === selectedTripId ? 'selected' : ''}" data-id="${t.id}">
+        <div class="trip-top">
+          <span class="trip-title">${t.tipperNo} • ${t.contractor}</span>
+          <span style="color:var(--amber);font-weight:700;font-size:12px">${t.distKm.toFixed(2)} km</span>
+        </div>
+        <div class="trip-meta">
+          <span>${new Date(t.startTime).toLocaleDateString()} ${fmtTime(t.startTime)}</span>
+          <span>Idle: ${fmtDur(t.idleSec)}</span>
+          <span>Stops: ${(t.idles || []).length}</span>
+          ${t.note ? `<span>${t.note}</span>` : ''}
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('.trip-item').forEach(el => {
+      el.onclick = () => {
+        selectedTripId = el.dataset.id;
+        renderTripList();
+        renderReviewDetail();
+      };
+    });
+  }
+
+  function getSelectedTrip() {
+    return trips.find(t => t.id === selectedTripId) || null;
+  }
+
+  function renderReviewDetail() {
+    const trip = getSelectedTrip();
+    const box = document.getElementById('reviewDetail');
+    if (!trip) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    stopReplay();
+
+    document.getElementById('revTitle').textContent = `${trip.tipperNo} (${trip.contractor})`;
+    const mvSec = trip.moveSec || 0;
+    const idSec = trip.idleSec || 0;
+    const totSec = Math.max(1, mvSec + idSec);
+    const avgSpd = mvSec > 0 ? ((trip.distKm || 0) / (mvSec / 3600)) : 0;
+    document.getElementById('revDist').textContent = (trip.distKm || 0).toFixed(2);
+    document.getElementById('revMove').textContent = fmtDur(mvSec);
+    document.getElementById('revIdle').textContent = fmtDur(idSec);
+    document.getElementById('revTotalDur').textContent = fmtDur(mvSec + idSec);
+    document.getElementById('revAvgSpd').textContent = avgSpd.toFixed(1);
+    document.getElementById('revIdlePct').textContent = Math.round((idSec / totSec) * 100) + '%';
+    const stepLbl = document.getElementById('replayStepLbl');
+    if (stepLbl) stepLbl.textContent = (trip.points && trip.points.length) ? `1 / ${trip.points.length}` : '0 / 0';
+
+    const slider = document.getElementById('replaySlider');
+    slider.max = Math.max(0, (trip.points || []).length - 1);
+    slider.value = 0;
+    replayIdx = 0;
+
+    if (revMap && trip.points && trip.points.length) {
+      const latlngs = trip.points.map(p => [p.lat, p.lng]);
+      revLine.setLatLngs(latlngs);
+      if (revSegLayer) {
+        revSegLayer.clearLayers();
+        for (let i = 1; i < trip.points.length; i++) {
+          const p0 = trip.points[i - 1], p1 = trip.points[i];
+          const isIdleSeg = (p1.spd <= cfg.idleSpeed) && (p0.spd <= cfg.idleSpeed);
+          L.polyline([[p0.lat, p0.lng], [p1.lat, p1.lng]], {
+            color: isIdleSeg ? '#f59e0b' : '#10b981',
+            weight: isIdleSeg ? 6 : 5,
+            opacity: 0.95
+          }).addTo(revSegLayer);
         }
       }
-
-      function openConfirm(title, msg, onConfirm) {
-        confirmAction = onConfirm;
-        document.getElementById('confirmTitle').textContent = title;
-        document.getElementById('confirmMessage').textContent = msg;
-        document.getElementById('confirmModal').classList.remove('hidden');
-      }
-
-      // Initialize Leaflet Map with keyless ArcGIS tiles
-      function initMap() {
-        map = L.map('map', { zoomControl: true, attributionControl: true }).setView(DEFAULT_CENTER, 14);
-        streetLayer = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
-        );
-        satelliteLayer = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 19, attribution: 'Imagery &copy; Esri' }
-        );
-        streetLayer.addTo(map);
-        routeLayerGroup = L.layerGroup().addTo(map);
-        stopMarkersGroup = L.layerGroup().addTo(map);
-      }
-
-      function redrawMap() {
-        if (!map) return;
-        routeLayerGroup.clearLayers();
-        stopMarkersGroup.clearLayers();
-
-        const pts = trip.points;
-        if (pts.length >= 2) {
-          // Draw colored segments (emerald for moving, amber for idle)
-          let segCoords = [[pts[0].lat, pts[0].lng]];
-          let segState = pts[0].state;
-
-          for (let i = 1; i < pts.length; i++) {
-            const p = pts[i];
-            segCoords.push([p.lat, p.lng]);
-            if (p.state !== segState || i === pts.length - 1) {
-              const color = segState === 'IDLE' ? '#f59e0b' : '#10b981';
-              L.polyline(segCoords, {
-                color,
-                weight: segState === 'IDLE' ? 6 : 4,
-                opacity: segState === 'IDLE' ? 0.9 : 0.85,
-                dashArray: segState === 'IDLE' ? '6 6' : null
-              }).addTo(routeLayerGroup);
-              segCoords = [[p.lat, p.lng]];
-              segState = p.state;
-            }
-          }
-        }
-
-        // Start pin
-        if (pts.length > 0) {
-          L.circleMarker([pts[0].lat, pts[0].lng], {
-            radius: 6, color: '#fff', weight: 2, fillColor: '#0f172a', fillOpacity: 1
-          }).bindPopup('<strong>Start</strong><br>' + fmtClock(pts[0].ts)).addTo(routeLayerGroup);
-        }
-
-        // Idle stop pins
-        const allStops = trip.openStop ? trip.idleStops.concat([trip.openStop]) : trip.idleStops;
-        allStops.forEach((st, idx) => {
-          const isOpen = !!trip.openStop && st.id === trip.openStop.id;
-          const dur = isOpen ? Math.max(0, (mode === 'demo' ? simClockMs : Date.now()) - st.startTs) : st.durationMs;
-          const bg = isOpen ? '#dc2626' : '#f59e0b';
-          const icon = L.divIcon({
-            className: '',
-            html: `<div class="idle-pin" style="width:24px;height:24px;background:${bg};">${idx + 1}</div>`,
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
-          });
-          const popupHtml = `
-            <div style="font-size:12px;line-height:1.4;">
-              <strong>Idle Stop #${idx + 1}${isOpen ? ' (Active)' : ''}</strong><br/>
-              Duration: <b>${fmtDuration(dur)}</b><br/>
-              Reason: ${escapeHtml(st.reason || 'Waiting')}<br/>
-              Time: ${fmtClock(st.startTs)}${isOpen ? ' – now' : ' – ' + fmtClock(st.endTs)}<br/>
-              <span style="color:#64748b;">${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}</span>
-            </div>`;
-          L.marker([st.lat, st.lng], { icon }).bindPopup(popupHtml).addTo(stopMarkersGroup);
-        });
-
-        // Current position marker
-        if (pts.length > 0) {
-          const last = pts[pts.length - 1];
-          if (!currentMarker) {
-            currentMarker = L.circleMarker([last.lat, last.lng], {
-              radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1
-            }).addTo(map);
-          } else {
-            currentMarker.setLatLng([last.lat, last.lng]);
-            currentMarker.setStyle({
-              fillColor: currentState === 'IDLE' ? '#f59e0b' : '#2563eb'
-            });
-          }
-          if (followGps && (mode === 'gps' || mode === 'demo')) {
-            map.panTo([last.lat, last.lng], { animate: true, duration: 0.4 });
-          }
-        } else if (currentMarker) {
-          map.removeLayer(currentMarker);
-          currentMarker = null;
-        }
-      }
-
-      function fitRoute() {
-        if (!map || trip.points.length === 0) return;
-        const bounds = L.latLngBounds(trip.points.map(p => [p.lat, p.lng]));
-        if (bounds.isValid()) {
-          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
-        }
-      }
-
-      function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, ch => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[ch]));
-      }
-
-      // Demo Route Generator (realistic circuit around Itikyala with 3 idle stops)
-      function buildDemoTrack() {
-        const baseLat = DEFAULT_CENTER[0];
-        const baseLng = DEFAULT_CENTER[1];
-        const waypoints = [
-          // [latOffset, lngOffset, speedKmh, repeatSec]
-          [0.0000, 0.0000, 0, 12],        // Initial stop (12s, under threshold)
-          [0.0032, 0.0040, 28, 30],       // Outbound leg 1
-          [0.0075, 0.0085, 36, 35],       // Outbound leg 2
-          [0.0075, 0.0085, 0.4, 95],      // Idle Stop 1 (Loading ~1m35s)
-          [0.0110, 0.0020, 32, 36],       // Transit leg
-          [0.0138, -0.0045, 24, 30],      // Approaching junction
-          [0.0138, -0.0045, 0.2, 65],     // Idle Stop 2 (Traffic/Waiting ~1m05s)
-          [0.0080, -0.0075, 38, 38],      // Return leg 1
-          [0.0030, -0.0040, 26, 30],      // Return leg 2
-          [0.0030, -0.0040, 0.0, 140],    // Idle Stop 3 (Unloading ~2m20s)
-          [0.0000, 0.0000, 22, 24]        // Back to start
-        ];
-
-        const track = [];
-        let curLat = baseLat;
-        let curLng = baseLng;
-        for (const [tLatOff, tLngOff, spd, sec] of waypoints) {
-          const targetLat = baseLat + tLatOff;
-          const targetLng = baseLng + tLngOff;
-          for (let s = 1; s <= sec; s++) {
-            const frac = s / sec;
-            const jitter = spd < settings.speedThreshKmh ? (Math.random() - 0.5) * 0.00002 : 0;
-            track.push({
-              lat: curLat + (targetLat - curLat) * frac + jitter,
-              lng: curLng + (targetLng - curLng) * frac + jitter,
-              speedKmh: spd,
-              accuracy: 8 + Math.round(Math.random() * 6)
-            });
-          }
-          curLat = targetLat;
-          curLng = targetLng;
-        }
-        return track;
-      }
-
-      // Process a single GPS or Demo sample
-      function ingestPoint(lat, lng, speedKmh, accuracy, ts) {
-        if (paused) return;
-        if (accuracy != null && accuracy > settings.maxAccuracyM && mode === 'gps') {
-          lastAccuracyM = accuracy;
-          updateUI();
-          return;
-        }
-
-        lastAccuracyM = accuracy;
-        let computedSpeed = speedKmh;
-
-        // Calculate distance delta & fallback speed if browser doesn't report speed
-        if (lastPoint) {
-          const distKm = haversineKm(lastPoint.lat, lastPoint.lng, lat, lng);
-          const dtSec = Math.max(0.5, (ts - lastPoint.ts) / 1000);
-          if (computedSpeed == null || Number.isNaN(computedSpeed)) {
-            computedSpeed = (distKm / dtSec) * 3600;
-          }
-          // Ignore tiny GPS drift when stopped
-          if (distKm < 0.005 && computedSpeed < settings.speedThreshKmh) {
-            // Do not inflate odometer
-          } else if (distKm < 0.8) {
-            trip.distanceKm += distKm;
-          }
-        } else if (computedSpeed == null || Number.isNaN(computedSpeed)) {
-          computedSpeed = 0;
-        }
-
-        currentSpeedKmh = Math.max(0, computedSpeed);
-
-        // Determine moving vs idle
-        const isSlow = manualIdle || currentSpeedKmh < settings.speedThreshKmh;
-        const deltaMs = lastTickTs != null ? Math.max(0, ts - lastTickTs) : 0;
-        lastTickTs = ts;
-        trip.elapsedMs += deltaMs;
-
-        if (isSlow) {
-          if (pendingIdleStartTs == null && !trip.openStop) {
-            pendingIdleStartTs = ts;
-            pendingIdleLatLng = { lat, lng };
-          }
-
-          // Check if minimum idle duration crossed (or manual override)
-          const pendingDurSec = pendingIdleStartTs != null ? (ts - pendingIdleStartTs) / 1000 : 0;
-          if (!trip.openStop && (manualIdle || pendingDurSec >= settings.minIdleSec)) {
-            const startTs = manualIdle ? ts : pendingIdleStartTs;
-            const loc = pendingIdleLatLng || { lat, lng };
-            trip.openStop = {
-              id: 'stop_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-              startTs,
-              endTs: ts,
-              durationMs: Math.max(0, ts - startTs),
-              lat: loc.lat,
-              lng: loc.lng,
-              reason: manualIdle ? 'Waiting' : 'Waiting',
-              note: manualIdle ? 'Marked manually' : '',
-              manual: manualIdle
-            };
-            alertFiredForCurrentStop = false;
-            showToast('Idle stop detected — logging duration', 'warn');
-          }
-
-          if (trip.openStop) {
-            currentState = 'IDLE';
-            trip.openStop.endTs = ts;
-            trip.openStop.durationMs = Math.max(0, ts - trip.openStop.startTs);
-            trip.idleMs += deltaMs;
-
-            if (settings.alertSec > 0 && !alertFiredForCurrentStop && (trip.openStop.durationMs / 1000) >= settings.alertSec) {
-              alertFiredForCurrentStop = true;
-              playAlertTone();
-              showToast(`Long idle alert: ${fmtDuration(trip.openStop.durationMs)} stopped!`, 'error');
-            }
-          } else {
-            // Brief stop below minIdleSec counts as moving/brief pause until threshold crossed
-            currentState = 'MOVING';
-            trip.movingMs += deltaMs;
-          }
-        } else {
-          // Moving again — close open idle stop if any
-          if (trip.openStop) {
-            trip.openStop.endTs = ts;
-            trip.openStop.durationMs = Math.max(0, ts - trip.openStop.startTs);
-            trip.idleStops.push(trip.openStop);
-            trip.openStop = null;
-            alertFiredForCurrentStop = false;
-            showToast('Movement resumed — idle stop saved', 'success');
-          }
-          pendingIdleStartTs = null;
-          pendingIdleLatLng = null;
-          currentState = 'MOVING';
-          trip.movingMs += deltaMs;
-        }
-
-        const point = { lat, lng, speedKmh: currentSpeedKmh, accuracy, ts, state: currentState };
-        trip.points.push(point);
-        lastPoint = point;
-
-        document.getElementById('gpsCoordText').textContent =
-          `${lat.toFixed(5)}, ${lng.toFixed(5)} · Acc ±${accuracy != null ? Math.round(accuracy) : '--'} m`;
-
-        redrawMap();
-        updateUI();
-        renderIdleStops();
-      }
-
-      // Start live GPS recording
-      function startGps() {
-        if (mode !== 'idle' && mode !== 'viewing') return;
-        if (!navigator.geolocation) {
-          showToast('GPS is not supported in this browser. Try Demo Route.', 'error');
-          return;
-        }
-        resetActiveSession();
-        mode = 'gps';
-        trip.source = 'GPS';
-        trip.name = document.getElementById('tripNameInput').value.trim() || `Route ${fmtDateShort(Date.now())}`;
-        trip.startTime = Date.now();
-        lastTickTs = Date.now();
-        currentState = 'MOVING';
-
-        showToast('Starting live GPS tracking…', 'info');
-        watchId = navigator.geolocation.watchPosition(
-          pos => {
-            const c = pos.coords;
-            const speedKmh = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : null;
-            ingestPoint(c.latitude, c.longitude, speedKmh, c.accuracy, pos.timestamp || Date.now());
-          },
-          err => {
-            let msg = 'GPS unavailable — check location permission or use Demo Route.';
-            if (err && err.code === 1) msg = 'Location permission denied. Allow GPS or tap Demo Route.';
-            showToast(msg, 'error');
-          },
-          { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
-        );
-
-        // Heartbeat timer so idle clock ticks even if GPS emits no new packet while stationary
-        tickInterval = setInterval(() => {
-          if (paused || mode !== 'gps' || !lastPoint) return;
-          const now = Date.now();
-          if (now - lastPoint.ts >= 1500) {
-            ingestPoint(lastPoint.lat, lastPoint.lng, 0, lastAccuracyM, now);
-          }
-        }, 1000);
-
-        updateControlVisibility();
-        updateUI();
-      }
-
-      // Start simulated Demo Route
-      function startDemo() {
-        if (mode !== 'idle' && mode !== 'viewing') return;
-        resetActiveSession();
-        mode = 'demo';
-        trip.source = 'DEMO';
-        trip.name = document.getElementById('tripNameInput').value.trim() || 'Demo Route (Itikyala Loop)';
-        trip.startTime = Date.now();
-        simClockMs = trip.startTime;
-        lastTickTs = simClockMs;
-        simIndex = 0;
-        const demoTrack = buildDemoTrack();
-
-        showToast('Demo Route started with 3 idle stops', 'info');
-        document.getElementById('demoSpeedWrap').classList.remove('hidden');
-
-        // Start playback loop
-        const stepDemo = () => {
-          if (paused || mode !== 'demo') return;
-          const steps = simSpeed;
-          for (let i = 0; i < steps; i++) {
-            if (simIndex >= demoTrack.length) {
-              stopAndSave(true);
-              return;
-            }
-            const pt = demoTrack[simIndex++];
-            simClockMs += 1000;
-            ingestPoint(pt.lat, pt.lng, pt.speedKmh, pt.accuracy, simClockMs);
-          }
-        };
-
-        stepDemo();
-        if (simInterval) clearInterval(simInterval);
-        simInterval = setInterval(stepDemo, 1000);
-
-        updateControlVisibility();
-        updateUI();
-        setTimeout(() => fitRoute(), 300);
-      }
-
-      function togglePause() {
-        if (mode !== 'gps' && mode !== 'demo') return;
-        paused = !paused;
-        if (paused) {
-          currentState = 'PAUSED';
-          document.getElementById('pauseBtnText').textContent = 'Resume';
-          showToast('Recording paused', 'info');
-        } else {
-          lastTickTs = mode === 'demo' ? simClockMs : Date.now();
-          document.getElementById('pauseBtnText').textContent = 'Pause';
-          showToast('Recording resumed', 'success');
-        }
-        updateUI();
-      }
-
-      function toggleManualIdle() {
-        if (mode !== 'gps' && mode !== 'demo') return;
-        manualIdle = !manualIdle;
-        const btn = document.getElementById('manualIdleBtn');
-        const txt = document.getElementById('manualIdleText');
-        if (manualIdle) {
-          txt.textContent = 'End Idle';
-          btn.className = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white border border-amber-700 text-sm font-semibold transition active:scale-[0.98]';
-          if (lastPoint) {
-            ingestPoint(lastPoint.lat, lastPoint.lng, 0, lastAccuracyM, mode === 'demo' ? simClockMs : Date.now());
-          }
-        } else {
-          txt.textContent = 'Mark Idle';
-          btn.className = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-sm font-semibold transition active:scale-[0.98]';
-          showToast('Manual idle cleared', 'info');
-        }
-      }
-
-      function clearTimers() {
-        if (watchId != null && navigator.geolocation) {
-          navigator.geolocation.clearWatch(watchId);
-          watchId = null;
-        }
-        if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
-        if (simInterval) { clearInterval(simInterval); simInterval = null; }
-      }
-
-      function stopAndSave(autoComplete) {
-        clearTimers();
-        if (mode !== 'gps' && mode !== 'demo') return;
-
-        const endTs = mode === 'demo' ? simClockMs : Date.now();
-        trip.endTime = endTs;
-        if (trip.openStop) {
-          trip.openStop.endTs = endTs;
-          trip.openStop.durationMs = Math.max(0, endTs - trip.openStop.startTs);
-          trip.idleStops.push(trip.openStop);
-          trip.openStop = null;
-        }
-        trip.name = document.getElementById('tripNameInput').value.trim() || trip.name || `Trip ${fmtDateShort(trip.startTime)}`;
-
-        const snapshot = JSON.parse(JSON.stringify(trip));
-        savedTrips.unshift(snapshot);
-        if (savedTrips.length > 50) savedTrips = savedTrips.slice(0, 50);
-        saveJSON(STORAGE_TRIPS_KEY, savedTrips);
-
-        mode = 'viewing';
-        viewingTripId = snapshot.id;
-        paused = false;
-        manualIdle = false;
-        currentState = 'READY';
-        currentSpeedKmh = 0;
-
-        document.getElementById('demoSpeedWrap').classList.add('hidden');
-        document.getElementById('viewingSavedName').textContent = snapshot.name;
-        document.getElementById('viewingSavedBanner').classList.remove('hidden');
-
-        showToast(autoComplete ? 'Demo complete & saved to History!' : 'Trip saved to History!', 'success');
-        updateControlVisibility();
-        redrawMap();
-        fitRoute();
-        updateUI();
-        renderIdleStops();
-        renderHistory();
-      }
-
-      function resetActiveSession() {
-        clearTimers();
-        mode = 'idle';
-        viewingTripId = null;
-        paused = false;
-        manualIdle = false;
-        lastTickTs = null;
-        lastPoint = null;
-        currentSpeedKmh = 0;
-        lastAccuracyM = null;
-        currentState = 'READY';
-        pendingIdleStartTs = null;
-        pendingIdleLatLng = null;
-        alertFiredForCurrentStop = false;
-        trip = createEmptyTrip();
-
-        document.getElementById('viewingSavedBanner').classList.add('hidden');
-        document.getElementById('demoSpeedWrap').classList.add('hidden');
-        document.getElementById('pauseBtnText').textContent = 'Pause';
-        document.getElementById('manualIdleText').textContent = 'Mark Idle';
-        document.getElementById('manualIdleBtn').className = 'hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-sm font-semibold transition active:scale-[0.98]';
-        document.getElementById('gpsCoordText').textContent = 'Waiting for GPS or Demo Route…';
-
-        updateControlVisibility();
-        redrawMap();
-        updateUI();
-        renderIdleStops();
-      }
-
-      function updateControlVisibility() {
-        const recording = mode === 'gps' || mode === 'demo';
-        document.getElementById('startGpsBtn').classList.toggle('hidden', recording);
-        document.getElementById('demoBtn').classList.toggle('hidden', recording);
-        document.getElementById('pauseBtn').classList.toggle('hidden', !recording);
-        document.getElementById('manualIdleBtn').classList.toggle('hidden', !recording);
-        document.getElementById('stopSaveBtn').classList.toggle('hidden', !recording);
-
-        const badge = document.getElementById('sourceBadge');
-        const text = document.getElementById('sourceBadgeText');
-        if (mode === 'gps') {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-          badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot';
-          text.textContent = 'GPS Live';
-        } else if (mode === 'demo') {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200';
-          badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-blue-500 pulse-dot';
-          text.textContent = 'Demo Mode';
-        } else if (mode === 'viewing') {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-300';
-          badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
-          text.textContent = 'Saved View';
-        } else {
-          badge.className = 'inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200';
-          badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
-          text.textContent = 'Standby';
-        }
-      }
-
-      function updateUI() {
-        // Status pill
-        const ind = document.getElementById('statusIndicator');
-        const dot = document.getElementById('statusDot');
-        const lbl = document.getElementById('statusLabel');
-        const curBox = document.getElementById('currentIdleBox');
-        const curTimer = document.getElementById('currentIdleTimer');
-
-        if (currentState === 'IDLE') {
-          ind.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 font-bold text-xs sm:text-sm tracking-wide uppercase';
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 pulse-dot';
-          lbl.textContent = 'IDLE';
-          curBox.className = 'px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-right min-w-[130px] transition-colors';
-          curTimer.className = 'text-lg sm:text-xl font-extrabold tabular text-amber-900';
-        } else if (currentState === 'MOVING') {
-          ind.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs sm:text-sm tracking-wide uppercase';
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 pulse-dot';
-          lbl.textContent = 'MOVING';
-          curBox.className = 'px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-right min-w-[130px] transition-colors';
-          curTimer.className = 'text-lg sm:text-xl font-extrabold tabular text-slate-400';
-        } else if (currentState === 'PAUSED') {
-          ind.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm tracking-wide uppercase';
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
-          lbl.textContent = 'PAUSED';
-        } else {
-          ind.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm tracking-wide uppercase';
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
-          lbl.textContent = 'READY';
-          curBox.className = 'px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-right min-w-[130px] transition-colors';
-          curTimer.className = 'text-lg sm:text-xl font-extrabold tabular text-slate-600';
-        }
-
-        document.getElementById('liveSpeed').textContent = currentSpeedKmh.toFixed(1);
-        document.getElementById('inlineSpeedThresh').textContent = settings.speedThreshKmh;
-        document.getElementById('inlineMinIdle').textContent = settings.minIdleSec;
-
-        const openDur = trip.openStop ? trip.openStop.durationMs : 0;
-        curTimer.textContent = fmtDuration(openDur);
-
-        // KPIs
-        const totalMs = Math.max(0, trip.elapsedMs);
-        const idlePct = totalMs > 0 ? (trip.idleMs / totalMs) * 100 : 0;
-        const movingPct = totalMs > 0 ? (trip.movingMs / totalMs) * 100 : 0;
-        const movingHrs = trip.movingMs / 3600000;
-        const avgMovingKmh = movingHrs > 0.0005 ? trip.distanceKm / movingHrs : 0;
-        const stopCount = trip.idleStops.length + (trip.openStop ? 1 : 0);
-
-        document.getElementById('kpiIdleTime').textContent = fmtDuration(trip.idleMs);
-        document.getElementById('kpiIdlePct').textContent = idlePct.toFixed(1) + '%';
-        document.getElementById('kpiMovingTime').textContent = fmtDuration(trip.movingMs);
-        document.getElementById('kpiElapsed').textContent = fmtDuration(totalMs);
-        document.getElementById('kpiDistance').textContent = trip.distanceKm.toFixed(2);
-        document.getElementById('kpiStops').textContent = String(stopCount);
-        document.getElementById('kpiAvgSpeed').textContent = avgMovingKmh.toFixed(1);
-
-        document.getElementById('movingBar').style.width = movingPct.toFixed(1) + '%';
-        document.getElementById('idleBar').style.width = idlePct.toFixed(1) + '%';
-        document.getElementById('splitSummaryText').textContent = `Moving ${movingPct.toFixed(1)}% · Idle ${idlePct.toFixed(1)}%`;
-
-        document.getElementById('tabStopsCount').textContent = String(stopCount);
-        document.getElementById('tabHistoryCount').textContent = String(savedTrips.length);
-      }
-
-      // Render Idle Stops Tab
-      function renderIdleStops() {
-        const listEl = document.getElementById('idleStopsList');
-        const summaryRow = document.getElementById('reasonSummaryRow');
-        const filterVal = document.getElementById('reasonFilterSelect').value || 'ALL';
-
-        const allStops = trip.openStop ? trip.idleStops.concat([trip.openStop]) : trip.idleStops.slice();
-
-        // Reason totals
-        const totals = {};
-        allStops.forEach(s => {
-          const r = s.reason || 'Waiting';
-          totals[r] = (totals[r] || 0) + (s.durationMs || 0);
-        });
-        summaryRow.innerHTML = Object.entries(totals)
-          .sort((a, b) => b[1] - a[1])
-          .map(([r, ms]) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">${escapeHtml(r)} <span class="tabular text-amber-950">${fmtDuration(ms)}</span></span>`)
-          .join('');
-
-        const filtered = filterVal === 'ALL' ? allStops : allStops.filter(s => (s.reason || 'Waiting') === filterVal);
-
-        if (filtered.length === 0) {
-          listEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">No idle stops logged yet. Start GPS or tap <strong>Demo Route</strong> to see stops appear automatically.</div>`;
-          return;
-        }
-
-        listEl.innerHTML = filtered.map(st => {
-          const globalIdx = allStops.indexOf(st) + 1;
-          const isOpen = !!trip.openStop && st.id === trip.openStop.id;
-          const optionsHtml = IDLE_REASONS.map(r => `<option value="${escapeHtml(r)}" ${(st.reason || 'Waiting') === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('');
-
-          return `
-            <div class="rounded-xl border ${isOpen ? 'border-amber-400 bg-amber-50/70' : 'border-slate-200 bg-slate-50/60'} p-3 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" data-focus-stop="${escapeHtml(st.id)}" class="flex items-center gap-2 text-left group">
-                  <span class="w-6 h-6 rounded-full ${isOpen ? 'bg-red-600' : 'bg-amber-500'} text-white text-xs font-bold flex items-center justify-center shrink-0">${globalIdx}</span>
-                  <div>
-                    <div class="text-xs font-bold text-slate-900 group-hover:text-blue-600">
-                      Stop #${globalIdx} ${isOpen ? '<span class="text-red-600 font-semibold">(Active)</span>' : ''}
-                    </div>
-                    <div class="text-[11px] text-slate-500 tabular">
-                      ${fmtClock(st.startTs)} – ${isOpen ? 'now' : fmtClock(st.endTs)} · ${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}
-                    </div>
-                  </div>
-                </button>
-                <div class="text-sm font-extrabold tabular ${isOpen ? 'text-red-700' : 'text-amber-800'}">${fmtDuration(st.durationMs)}</div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select data-stop-reason="${escapeHtml(st.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800">
-                  ${optionsHtml}
-                </select>
-                <input type="text" data-stop-note="${escapeHtml(st.id)}" value="${escapeHtml(st.note || '')}" placeholder="Add short note (optional)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400" />
-              </div>
-            </div>`;
-        }).join('');
-
-        // Bind stop events
-        listEl.querySelectorAll('[data-focus-stop]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-focus-stop');
-            const st = allStops.find(x => x.id === id);
-            if (!st) return;
-            switchTab('map');
-            followGps = false;
-            document.getElementById('followToggleBtn').textContent = 'Follow: Off';
-            setTimeout(() => {
-              map.invalidateSize();
-              map.setView([st.lat, st.lng], 17, { animate: true });
-            }, 80);
-          });
-        });
-        listEl.querySelectorAll('[data-stop-reason]').forEach(sel => {
-          sel.addEventListener('change', () => {
-            const id = sel.getAttribute('data-stop-reason');
-            const st = findStopById(id);
-            if (st) {
-              st.reason = sel.value;
-              persistViewedTripIfSaved();
-              redrawMap();
-              renderIdleStops();
-            }
-          });
-        });
-        listEl.querySelectorAll('[data-stop-note]').forEach(inp => {
-          inp.addEventListener('change', () => {
-            const id = inp.getAttribute('data-stop-note');
-            const st = findStopById(id);
-            if (st) {
-              st.note = inp.value;
-              persistViewedTripIfSaved();
-            }
-          });
-        });
-      }
-
-      function findStopById(id) {
-        if (trip.openStop && trip.openStop.id === id) return trip.openStop;
-        return trip.idleStops.find(s => s.id === id) || null;
-      }
-
-      function persistViewedTripIfSaved() {
-        if (mode === 'viewing' && viewingTripId) {
-          const idx = savedTrips.findIndex(t => t.id === viewingTripId);
-          if (idx !== -1) {
-            savedTrips[idx] = JSON.parse(JSON.stringify(trip));
-            saveJSON(STORAGE_TRIPS_KEY, savedTrips);
-          }
-        }
-      }
-
-      // Render Saved History Tab
-      function renderHistory() {
-        const listEl = document.getElementById('historyList');
-        const clearBtn = document.getElementById('clearHistoryBtn');
-        clearBtn.classList.toggle('hidden', savedTrips.length === 0);
-
-        if (savedTrips.length === 0) {
-          listEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">No saved trips yet. Record a route or run <strong>Demo Route</strong> and save it.</div>`;
-          return;
-        }
-
-        listEl.innerHTML = savedTrips.map(t => {
-          const totalMs = Math.max(0, t.elapsedMs || 0);
-          const pct = totalMs > 0 ? ((t.idleMs || 0) / totalMs) * 100 : 0;
-          const stopCount = (t.idleStops || []).length;
-          return `
-            <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(t.name || 'Unnamed Trip')}</span>
-                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600">${escapeHtml(t.source || 'GPS')}</span>
-                </div>
-                <div class="text-[11px] text-slate-500 mt-0.5 tabular">
-                  ${fmtDateShort(t.startTime)} · ${(t.distanceKm || 0).toFixed(2)} km · Moving ${fmtDuration(t.movingMs)} · <strong class="text-amber-700">Idle ${fmtDuration(t.idleMs)} (${pct.toFixed(1)}%)</strong> · ${stopCount} stops
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" data-load-trip="${escapeHtml(t.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">View</button>
-                <button type="button" data-del-trip="${escapeHtml(t.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50">Delete</button>
-              </div>
-            </div>`;
-        }).join('');
-
-        listEl.querySelectorAll('[data-load-trip]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-load-trip');
-            const found = savedTrips.find(x => x.id === id);
-            if (!found) return;
-            if (mode === 'gps' || mode === 'demo') {
-              showToast('Stop the active recording before opening a saved trip.', 'warn');
-              return;
-            }
-            trip = JSON.parse(JSON.stringify(found));
-            mode = 'viewing';
-            viewingTripId = found.id;
-            document.getElementById('viewingSavedName').textContent = trip.name;
-            document.getElementById('viewingSavedBanner').classList.remove('hidden');
-            updateControlVisibility();
-            updateUI();
-            renderIdleStops();
-            switchTab('map');
-            setTimeout(() => {
-              map.invalidateSize();
-              redrawMap();
-              fitRoute();
-            }, 80);
-          });
-        });
-
-        listEl.querySelectorAll('[data-del-trip]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-del-trip');
-            openConfirm('Delete Trip', 'Remove this saved trip from local browser history?', () => {
-              savedTrips = savedTrips.filter(x => x.id !== id);
-              saveJSON(STORAGE_TRIPS_KEY, savedTrips);
-              if (viewingTripId === id) resetActiveSession();
-              renderHistory();
-              updateUI();
-              showToast('Trip deleted', 'info');
-            });
-          });
-        });
-      }
-
-      // Tabs
-      function switchTab(tabName) {
-        activeTab = tabName;
-        document.querySelectorAll('.tab-btn').forEach(b => {
-          const isActive = b.getAttribute('data-tab') === tabName;
-          b.className = isActive
-            ? 'tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-slate-900 text-white'
-            : 'tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:bg-slate-100';
-        });
-        document.getElementById('tabPanelMap').classList.toggle('hidden', tabName !== 'map');
-        document.getElementById('tabPanelStops').classList.toggle('hidden', tabName !== 'stops');
-        document.getElementById('tabPanelHistory').classList.toggle('hidden', tabName !== 'history');
-        if (tabName === 'map' && map) {
-          setTimeout(() => map.invalidateSize(), 60);
-        }
-      }
-
-      // Exports: CSV, GPX, Copy WhatsApp Report
-      function downloadBlob(content, filename, mime) {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-
-      function exportCsv() {
-        const allStops = trip.openStop ? trip.idleStops.concat([trip.openStop]) : trip.idleStops;
-        if (trip.points.length === 0 && allStops.length === 0) {
-          showToast('No route data to export yet.', 'warn');
-          return;
-        }
-        const totalMs = Math.max(0, trip.elapsedMs);
-        const idlePct = totalMs > 0 ? ((trip.idleMs / totalMs) * 100).toFixed(1) : '0.0';
-        const lines = [
-          'SUMMARY',
-          `Trip Name,"${(trip.name || 'Route').replace(/"/g, '""')}"`,
-          `Start Time,"${trip.startTime ? new Date(trip.startTime).toISOString() : ''}"`,
-          `Distance (km),${trip.distanceKm.toFixed(3)}`,
-          `Elapsed Time,${fmtDuration(totalMs)}`,
-          `Moving Time,${fmtDuration(trip.movingMs)}`,
-          `Total Idle Time,${fmtDuration(trip.idleMs)}`,
-          `Idle %,${idlePct}%`,
-          `Idle Stops,${allStops.length}`,
-          '',
-          'IDLE STOPS',
-          'Stop #,Start,End,Duration,Reason,Latitude,Longitude,Note'
-        ];
-        allStops.forEach((s, i) => {
-          lines.push([
-            i + 1,
-            fmtClock(s.startTs),
-            fmtClock(s.endTs),
-            fmtDuration(s.durationMs),
-            `"${(s.reason || 'Waiting').replace(/"/g, '""')}"`,
-            s.lat.toFixed(6),
-            s.lng.toFixed(6),
-            `"${(s.note || '').replace(/"/g, '""')}"`
-          ].join(','));
-        });
-        lines.push('', 'ROUTE TRACKPOINTS', 'Timestamp,Latitude,Longitude,Speed (km/h),State');
-        trip.points.forEach(p => {
-          lines.push([
-            new Date(p.ts).toISOString(),
-            p.lat.toFixed(6),
-            p.lng.toFixed(6),
-            (p.speedKmh || 0).toFixed(1),
-            p.state
-          ].join(','));
-        });
-        const safeName = (trip.name || 'idletrack').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        downloadBlob(lines.join('\n'), `${safeName}.csv`, 'text/csv;charset=utf-8');
-        showToast('CSV exported', 'success');
-      }
-
-      function exportGpx() {
-        if (trip.points.length === 0) {
-          showToast('No GPS trackpoints to export.', 'warn');
-          return;
-        }
-        const allStops = trip.openStop ? trip.idleStops.concat([trip.openStop]) : trip.idleStops;
-        const wpts = allStops.map((s, i) =>
-          `  <wpt lat="${s.lat.toFixed(6)}" lon="${s.lng.toFixed(6)}"><name>Idle #${i + 1} (${fmtDuration(s.durationMs)})</name><desc>${escapeHtml(s.reason || 'Waiting')}</desc></wpt>`
-        ).join('\n');
-        const trkpts = trip.points.map(p =>
-          `      <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lng.toFixed(6)}"><time>${new Date(p.ts).toISOString()}</time></trkpt>`
-        ).join('\n');
-        const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="IdleTrack">\n${wpts}\n  <trk><name>${escapeHtml(trip.name || 'Route')}</name><trkseg>\n${trkpts}\n  </trkseg></trk>\n</gpx>`;
-        const safeName = (trip.name || 'idletrack').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        downloadBlob(gpx, `${safeName}.gpx`, 'application/gpx+xml');
-        showToast('GPX exported', 'success');
-      }
-
-      function copyReport() {
-        const allStops = trip.openStop ? trip.idleStops.concat([trip.openStop]) : trip.idleStops;
-        const totalMs = Math.max(0, trip.elapsedMs);
-        const idlePct = totalMs > 0 ? ((trip.idleMs / totalMs) * 100).toFixed(1) : '0.0';
-        const lines = [
-          `*${trip.name || 'Route & Idle Report'}*`,
-          `Distance: ${trip.distanceKm.toFixed(2)} km`,
-          `Elapsed: ${fmtDuration(totalMs)}`,
-          `Moving: ${fmtDuration(trip.movingMs)}`,
-          `Total Idle: ${fmtDuration(trip.idleMs)} (${idlePct}%)`,
-          `Idle Stops: ${allStops.length}`
-        ];
-        if (allStops.length > 0) {
-          lines.push('', 'Stops:');
-          allStops.forEach((s, i) => {
-            lines.push(`${i + 1}. ${fmtClock(s.startTs)}–${fmtClock(s.endTs)} (${fmtDuration(s.durationMs)}) — ${s.reason || 'Waiting'}${s.note ? ' · ' + s.note : ''}`);
-          });
-        }
-        const text = lines.join('\n');
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => showToast('Report copied to clipboard', 'success')).catch(() => fallbackCopy(text));
-        } else {
-          fallbackCopy(text);
-        }
-      }
-
-      function fallbackCopy(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast('Report copied to clipboard', 'success');
-        } catch (e) {
-          showToast('Could not copy report', 'error');
-        }
-        ta.remove();
-      }
-
-      // Wire events
-      function bindEvents() {
-        document.getElementById('startGpsBtn').addEventListener('click', startGps);
-        document.getElementById('demoBtn').addEventListener('click', startDemo);
-        document.getElementById('pauseBtn').addEventListener('click', togglePause);
-        document.getElementById('manualIdleBtn').addEventListener('click', toggleManualIdle);
-        document.getElementById('stopSaveBtn').addEventListener('click', () => stopAndSave(false));
-        document.getElementById('exitSavedViewBtn').addEventListener('click', resetActiveSession);
-
-        document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
-        document.getElementById('exportGpxBtn').addEventListener('click', exportGpx);
-        document.getElementById('copyReportBtn').addEventListener('click', copyReport);
-
-        document.getElementById('fitRouteBtn').addEventListener('click', fitRoute);
-        document.getElementById('followToggleBtn').addEventListener('click', function () {
-          followGps = !followGps;
-          this.textContent = followGps ? 'Follow: On' : 'Follow: Off';
-          this.className = followGps
-            ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition'
-            : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 transition';
-        });
-
-        document.getElementById('layerToggleBtn').addEventListener('click', function () {
-          if (activeLayer === 'street') {
-            map.removeLayer(streetLayer);
-            satelliteLayer.addTo(map);
-            activeLayer = 'satellite';
-            this.textContent = 'Street';
-          } else {
-            map.removeLayer(satelliteLayer);
-            streetLayer.addTo(map);
-            activeLayer = 'street';
-            this.textContent = 'Satellite';
-          }
-        });
-
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
-        });
-
-        document.querySelectorAll('.sim-speed-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            simSpeed = Number(btn.getAttribute('data-simspeed')) || 4;
-            document.querySelectorAll('.sim-speed-btn').forEach(b => {
-              const active = Number(b.getAttribute('data-simspeed')) === simSpeed;
-              b.className = active
-                ? 'sim-speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-semibold'
-                : 'sim-speed-btn px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold';
-            });
-          });
-        });
-
-        // Reason filter population
-        const rSel = document.getElementById('reasonFilterSelect');
-        IDLE_REASONS.forEach(r => {
-          const opt = document.createElement('option');
-          opt.value = r;
-          opt.textContent = r;
-          rSel.appendChild(opt);
-        });
-        rSel.addEventListener('change', renderIdleStops);
-
-        // Mute button
-        const muteBtn = document.getElementById('muteBtn');
-        const refreshMuteIcon = () => {
-          muteBtn.innerHTML = `<i data-lucide="${settings.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
-          if (window.lucide) lucide.createIcons();
-        };
-        muteBtn.addEventListener('click', () => {
-          settings.soundEnabled = !settings.soundEnabled;
-          saveJSON(STORAGE_SETTINGS_KEY, settings);
-          refreshMuteIcon();
-          showToast(settings.soundEnabled ? 'Idle alert sound on' : 'Idle alert sound muted', 'info');
-        });
-
-        // Settings modal
-        const sModal = document.getElementById('settingsModal');
-        const sSpeed = document.getElementById('settingSpeedThresh');
-        const sSpeedVal = document.getElementById('settingSpeedVal');
-        document.getElementById('settingsBtn').addEventListener('click', () => {
-          sSpeed.value = settings.speedThreshKmh;
-          sSpeedVal.textContent = settings.speedThreshKmh;
-          document.getElementById('settingMinIdle').value = String(settings.minIdleSec);
-          document.getElementById('settingAlertSec').value = String(settings.alertSec);
-          document.getElementById('settingMaxAcc').value = String(settings.maxAccuracyM);
-          sModal.classList.remove('hidden');
-        });
-        sSpeed.addEventListener('input', () => { sSpeedVal.textContent = sSpeed.value; });
-        document.getElementById('closeSettingsBtn').addEventListener('click', () => sModal.classList.add('hidden'));
-        document.getElementById('saveSettingsBtn').addEventListener('click', () => {
-          settings.speedThreshKmh = Number(sSpeed.value) || 2;
-          settings.minIdleSec = Number(document.getElementById('settingMinIdle').value) || 30;
-          settings.alertSec = Number(document.getElementById('settingAlertSec').value) || 0;
-          settings.maxAccuracyM = Number(document.getElementById('settingMaxAcc').value) || 100;
-          saveJSON(STORAGE_SETTINGS_KEY, settings);
-          sModal.classList.add('hidden');
-          updateUI();
-          showToast('Settings updated', 'success');
-        });
-
-        // Clear all history
-        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-          openConfirm('Clear All History', 'Delete every saved trip from this browser?', () => {
-            savedTrips = [];
-            saveJSON(STORAGE_TRIPS_KEY, savedTrips);
-            if (mode === 'viewing') resetActiveSession();
-            renderHistory();
-            updateUI();
-            showToast('History cleared', 'info');
-          });
-        });
-
-        // Confirm modal buttons
-        document.getElementById('confirmCancelBtn').addEventListener('click', () => {
-          confirmAction = null;
-          document.getElementById('confirmModal').classList.add('hidden');
-        });
-        document.getElementById('confirmOkBtn').addEventListener('click', () => {
-          const fn = confirmAction;
-          confirmAction = null;
-          document.getElementById('confirmModal').classList.add('hidden');
-          if (typeof fn === 'function') fn();
-        });
-
-        refreshMuteIcon();
-      }
-
-      // Initialize
-      window.addEventListener('DOMContentLoaded', () => {
-        initMap();
-        bindEvents();
-        updateControlVisibility();
-        updateUI();
-        renderIdleStops();
-        renderHistory();
-        if (window.lucide) lucide.createIcons();
+      revIdleLayer.clearLayers();
+      revStopLayer.clearLayers();
+      (trip.idles || []).forEach(s => {
+        L.circleMarker([s.lat, s.lng], { radius: 8, color: '#fff', fillColor: '#f59e0b', fillOpacity: 0.9, weight: 2 })
+          .bindPopup(`<b>${s.reason}</b><br/>Duration: ${fmtDur(s.durSec)}`)
+          .addTo(revIdleLayer);
       });
-    })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      (trip.notes || []).forEach(n => {
+        L.circleMarker([n.lat, n.lng], { radius: 6, color: '#fff', fillColor: '#3b82f6', fillOpacity: 0.95, weight: 2 })
+          .bindPopup(`<b>Note:</b> ${n.text}`)
+          .addTo(revStopLayer);
+      });
+      if (revMarker) revMap.removeLayer(revMarker);
+      revMarker = L.circleMarker(latlngs[0], { radius: 9, color: '#fff', fillColor: '#10b981', fillOpacity: 1, weight: 2 }).addTo(revMap);
+      revMap.fitBounds(revLine.getBounds(), { padding: [24, 24] });
+      setTimeout(() => revMap.invalidateSize(), 120);
+    }
+
+    renderSpeedChart(trip, 0);
+
+    const stopsWrap = document.getElementById('idleStopsList');
+    if (!(trip.idles || []).length) {
+      stopsWrap.innerHTML = '<div class="hint">No idle stops recorded in this trip.</div>';
+    } else {
+      stopsWrap.innerHTML = trip.idles.map((s, idx) => `
+        <div class="stop-row">
+          <div class="stop-head">
+            <span>Stop #${idx + 1} (${fmtTime(s.startT)} – ${fmtTime(s.endT || s.startT)})</span>
+            <span class="stop-time">${fmtDur(s.durSec)}</span>
+          </div>
+          <div class="hint">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</div>
+          <select data-stop-idx="${idx}" class="stop-reason-sel">
+            ${REASONS.map(r => `<option ${r === s.reason ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+      stopsWrap.querySelectorAll('.stop-reason-sel').forEach(sel => {
+        sel.onchange = () => {
+          trip.idles[+sel.dataset.stopIdx].reason = sel.value;
+          saveTrips();
+          toast('Idle reason updated');
+        };
       });
     }
-  </script>
+  }
+
+  function stopReplay() {
+    clearInterval(replayTimer);
+    replayTimer = null;
+    document.getElementById('btnReplay').textContent = '▶ Replay';
+  }
+
+  function applyReplayFrame(trip, idx) {
+    if (!trip || !trip.points || !trip.points.length) return;
+    replayIdx = Math.max(0, Math.min(idx, trip.points.length - 1));
+    const p = trip.points[replayIdx];
+    if (revMarker) revMarker.setLatLng([p.lat, p.lng]);
+    if (replayFollow && revMap) revMap.panTo([p.lat, p.lng], { animate: true, duration: 0.25 });
+    const slider = document.getElementById('replaySlider');
+    if (slider) slider.value = replayIdx;
+    const stepLbl = document.getElementById('replayStepLbl');
+    if (stepLbl) stepLbl.textContent = `${replayIdx + 1} / ${trip.points.length}`;
+    const stateTag = (p.spd || 0) <= cfg.idleSpeed ? 'IDLE' : 'MOVING';
+    document.getElementById('revStatus').textContent = `${fmtTime(p.t)} • ${(p.spd || 0).toFixed(1)} km/h • ${stateTag}`;
+    updateChartCursor(trip, replayIdx);
+  }
+
+  function toggleReplay() {
+    const trip = getSelectedTrip();
+    if (!trip || !trip.points || trip.points.length < 2) return;
+    if (replayTimer) { stopReplay(); return; }
+    if (replayIdx >= trip.points.length - 1) replayIdx = 0;
+    document.getElementById('btnReplay').textContent = '⏸ Stop';
+    const spd = +document.getElementById('replaySpeed').value;
+    const interval = Math.max(80, Math.round(600 / spd));
+    replayTimer = setInterval(() => {
+      if (replayIdx >= trip.points.length) { stopReplay(); replayIdx = trip.points.length - 1; return; }
+      applyReplayFrame(trip, replayIdx);
+      replayIdx++;
+    }, interval);
+  }
+
+  // Native Android Storage Access (Capacitor Filesystem + Share) with Browser Fallback
+  function getCapPlugin(name) {
+    return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+  }
+
+  function isNativeApp() {
+    return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  }
+
+  function safeFilename(name) {
+    return String(name || 'export.txt').replace(/[^a-zA-Z0-9._-]/g, '_');
+  }
+
+  function recordSavedFile(entry) {
+    savedFiles.unshift(entry);
+    savedFiles = savedFiles.slice(0, 25);
+    try { localStorage.setItem(STORE_FILES, JSON.stringify(savedFiles)); } catch {}
+    renderSavedFiles();
+  }
+
+  function renderSavedFiles() {
+    const el = document.getElementById('savedFilesList');
+    if (!el) return;
+    if (!savedFiles.length) {
+      el.innerHTML = 'No exported files recorded yet.';
+      return;
+    }
+    el.innerHTML = savedFiles.map((f, i) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:12px;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</div>
+          <div style="font-size:10px;color:var(--muted)">${f.location || 'Browser Download'} • ${fmtTime(f.t)}</div>
+        </div>
+        ${f.uri ? `<button class="btn btn-blue btn-sm" data-share-idx="${i}">Share</button>` : ''}
+      </div>
+    `).join('');
+    el.querySelectorAll('[data-share-idx]').forEach(btn => {
+      btn.onclick = async () => {
+        const f = savedFiles[+btn.dataset.shareIdx];
+        const Share = getCapPlugin('Share');
+        if (Share && f && f.uri) {
+          try {
+            await Share.share({ title: f.name, url: f.uri, dialogTitle: 'Save or share ' + f.name });
+          } catch (e) { toast('Share cancelled'); }
+        } else {
+          toast('Saved at ' + (f ? f.location : 'Downloads'));
+        }
+      };
+    });
+  }
+
+  async function requestStorageAccess() {
+    const Filesystem = getCapPlugin('Filesystem');
+    if (!Filesystem || !isNativeApp()) {
+      toast('Storage access is ready automatically in browser');
+      return true;
+    }
+    try {
+      const res = await Filesystem.requestPermissions();
+      const ok = res && (res.publicStorage === 'granted' || res.publicStorage === 'limited');
+      toast(ok ? 'Storage access granted' : 'Using app Documents storage');
+      return true;
+    } catch (e) {
+      toast('Using app Documents storage');
+      return true;
+    }
+  }
+
+  async function downloadFile(name, content, type, shareAfter) {
+    const cleanName = safeFilename(name);
+    const Filesystem = getCapPlugin('Filesystem');
+    const Share = getCapPlugin('Share');
+    const hint = document.getElementById('exportStatusHint');
+
+    if (Filesystem && isNativeApp()) {
+      try {
+        try { await Filesystem.requestPermissions(); } catch {}
+        const targetPath = 'TipperRouteRecorder/' + cleanName;
+        let savedRes = null;
+        let savedDir = 'DOCUMENTS';
+        try {
+          savedRes = await Filesystem.writeFile({
+            path: targetPath,
+            data: content,
+            directory: 'DOCUMENTS',
+            encoding: 'utf8',
+            recursive: true
+          });
+        } catch (err) {
+          savedDir = 'DATA';
+          savedRes = await Filesystem.writeFile({
+            path: cleanName,
+            data: content,
+            directory: 'DATA',
+            encoding: 'utf8',
+            recursive: true
+          });
+        }
+        const uri = (savedRes && savedRes.uri) ? savedRes.uri : '';
+        const loc = savedDir === 'DOCUMENTS' ? 'Documents/' + targetPath : 'App Storage/' + cleanName;
+        recordSavedFile({ name: cleanName, location: loc, uri, t: Date.now() });
+        if (hint) hint.innerHTML = 'Saved to: <strong>' + loc + '</strong>';
+        toast('Saved to ' + loc);
+        if (shareAfter && Share && uri) {
+          try {
+            await Share.share({ title: cleanName, url: uri, dialogTitle: 'Save or share ' + cleanName });
+          } catch {}
+        }
+        return;
+      } catch (e) {
+        toast('Native save failed, trying browser download');
+      }
+    }
+
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = cleanName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    recordSavedFile({ name: cleanName, location: 'Downloads', uri: '', t: Date.now() });
+    if (hint) hint.innerHTML = 'Downloaded: <strong>' + cleanName + '</strong>';
+    toast('Downloaded ' + cleanName);
+  }
+
+  function exportCSV(trip) {
+    const rows = [
+      ['TipperNo', 'Contractor', 'Shift', 'Type', 'Start', 'End', 'DurationSec', 'SpeedKmh', 'Lat', 'Lng', 'ReasonOrNote']
+    ];
+    (trip.points || []).forEach(p => {
+      rows.push([trip.tipperNo, trip.contractor, trip.shift, 'TRACK', new Date(p.t).toISOString(), '', '', p.spd, p.lat, p.lng, '']);
+    });
+    (trip.idles || []).forEach(s => {
+      rows.push([trip.tipperNo, trip.contractor, trip.shift, 'IDLE', new Date(s.startT).toISOString(), new Date(s.endT || s.startT).toISOString(), s.durSec, 0, s.lat, s.lng, s.reason]);
+    });
+    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    downloadFile(`${trip.tipperNo}_${trip.contractor}_log.csv`, csv, 'text/csv');
+  }
+
+  function exportGPX(trip) {
+    const trkpts = (trip.points || []).map(p =>
+      `<trkpt lat="${p.lat}" lon="${p.lng}"><time>${new Date(p.t).toISOString()}</time></trkpt>`
+    ).join('\n');
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Tipper Route Recorder"><trk><name>${trip.tipperNo} (${trip.contractor})</name><trkseg>\n${trkpts}\n</trkseg></trk></gpx>`;
+    downloadFile(`${trip.tipperNo}_${trip.contractor}.gpx`, gpx, 'application/gpx+xml');
+  }
+
+  function exportKML(trip) {
+    const coords = (trip.points || []).map(p => `${p.lng},${p.lat},0`).join(' ');
+    const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${trip.tipperNo} (${trip.contractor})</name>
+<Placemark><name>Haul Route</name><LineString><coordinates>${coords}</coordinates></LineString></Placemark></Document></kml>`;
+    downloadFile(`${trip.tipperNo}_${trip.contractor}.kml`, kml, 'application/vnd.google-earth.kml+xml');
+  }
+
+  function renderSpeedChart(trip, activeIdx) {
+    const svg = document.getElementById('speedChart');
+    if (!svg) return;
+    const pts = (trip && trip.points) || [];
+    if (pts.length < 2) {
+      svg.innerHTML = '<text x="160" y="42" fill="#94a3b8" font-size="11" text-anchor="middle">No speed data</text>';
+      document.getElementById('chartMaxLbl').textContent = 'Max: -- km/h';
+      return;
+    }
+    const W = 320, H = 76, pad = 6;
+    const maxSpd = Math.max(cfg.idleSpeed + 5, ...pts.map(p => p.spd || 0));
+    document.getElementById('chartMaxLbl').textContent = `Max: ${Math.max(...pts.map(p => p.spd || 0)).toFixed(1)} km/h`;
+    const xOf = i => pad + (i / (pts.length - 1)) * (W - pad * 2);
+    const yOf = s => (H - pad) - (Math.min(s, maxSpd) / maxSpd) * (H - pad * 2);
+
+    const thrY = yOf(cfg.idleSpeed);
+    let dPath = `M ${xOf(0).toFixed(1)} ${yOf(pts[0].spd || 0).toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      dPath += ` L ${xOf(i).toFixed(1)} ${yOf(pts[i].spd || 0).toFixed(1)}`;
+    }
+    const areaPath = dPath + ` L ${xOf(pts.length - 1).toFixed(1)} ${H - pad} L ${xOf(0).toFixed(1)} ${H - pad} Z`;
+    const cx = xOf(Math.min(activeIdx || 0, pts.length - 1)).toFixed(1);
+    const cy = yOf(pts[Math.min(activeIdx || 0, pts.length - 1)].spd || 0).toFixed(1);
+
+    svg.innerHTML = `
+      <path d="${areaPath}" fill="rgba(16,185,129,0.16)" />
+      <line x1="${pad}" y1="${thrY.toFixed(1)}" x2="${W - pad}" y2="${thrY.toFixed(1)}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 3" />
+      <path d="${dPath}" fill="none" stroke="#10b981" stroke-width="2" stroke-linejoin="round" />
+      <circle id="chartDot" cx="${cx}" cy="${cy}" r="4" fill="#f59e0b" stroke="#fff" stroke-width="1.5" />
+    `;
+  }
+
+  function updateChartCursor(trip, idx) {
+    const dot = document.getElementById('chartDot');
+    const pts = (trip && trip.points) || [];
+    if (!dot || pts.length < 2) return;
+    const W = 320, H = 76, pad = 6;
+    const maxSpd = Math.max(cfg.idleSpeed + 5, ...pts.map(p => p.spd || 0));
+    const i = Math.max(0, Math.min(idx, pts.length - 1));
+    const cx = pad + (i / (pts.length - 1)) * (W - pad * 2);
+    const cy = (H - pad) - (Math.min(pts[i].spd || 0, maxSpd) / maxSpd) * (H - pad * 2);
+    dot.setAttribute('cx', cx.toFixed(1));
+    dot.setAttribute('cy', cy.toFixed(1));
+  }
+
+  function importRouteFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const name = (file.name || '').toLowerCase();
+      let rawPts = [];
+      try {
+        if (name.endsWith('.gpx')) {
+          const xml = new DOMParser().parseFromString(text, 'text/xml');
+          const nodes = [...xml.querySelectorAll('trkpt, rtept, wpt')];
+          rawPts = nodes.map((n, i) => {
+            const lat = parseFloat(n.getAttribute('lat'));
+            const lng = parseFloat(n.getAttribute('lon'));
+            const tEl = n.querySelector('time');
+            const t = tEl ? Date.parse(tEl.textContent) : (Date.now() - (nodes.length - i) * 5000);
+            return { lat, lng, t: isNaN(t) ? Date.now() + i * 5000 : t, spd: null };
+          }).filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+        } else if (name.endsWith('.kml')) {
+          const xml = new DOMParser().parseFromString(text, 'text/xml');
+          const coordEls = [...xml.querySelectorAll('coordinates')];
+          coordEls.forEach(c => {
+            c.textContent.trim().split(/\s+/).forEach(tok => {
+              const parts = tok.split(',').map(Number);
+              if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                rawPts.push({ lat: parts[1], lng: parts[0], t: Date.now() + rawPts.length * 10000, spd: null });
+              }
+            });
+          });
+        } else {
+          // CSV import
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length < 2) throw new Error('CSV too short');
+          const hdr = lines[0].toLowerCase().split(',').map(h => h.replace(/"/g, '').trim());
+          const latIdx = hdr.findIndex(h => h === 'lat' || h === 'latitude');
+          const lngIdx = hdr.findIndex(h => h === 'lng' || h === 'lon' || h === 'longitude');
+          const spdIdx = hdr.findIndex(h => h.includes('speed'));
+          const tIdx = hdr.findIndex(h => h.includes('time') || h === 'start');
+          if (latIdx < 0 || lngIdx < 0) throw new Error('Need lat & lng/lon columns');
+          lines.slice(1).forEach((ln, i) => {
+            const cols = ln.split(',').map(c => c.replace(/"/g, '').trim());
+            const lat = parseFloat(cols[latIdx]), lng = parseFloat(cols[lngIdx]);
+            if (isNaN(lat) || isNaN(lng)) return;
+            const parsedT = tIdx >= 0 ? Date.parse(cols[tIdx]) : NaN;
+            const spd = spdIdx >= 0 ? parseFloat(cols[spdIdx]) : null;
+            rawPts.push({ lat, lng, t: isNaN(parsedT) ? Date.now() + i * 5000 : parsedT, spd: isNaN(spd) ? null : spd });
+          });
+        }
+      } catch (err) {
+        toast('Import error: ' + err.message);
+        return;
+      }
+
+      if (rawPts.length < 2) {
+        toast('No valid GPS track points found');
+        return;
+      }
+
+      // Compute distances, speeds, and auto-detect idle stops
+      let distKm = 0;
+      const pts = [];
+      for (let i = 0; i < rawPts.length; i++) {
+        const cur = rawPts[i];
+        let spd = cur.spd;
+        if (i > 0) {
+          const prev = rawPts[i - 1];
+          const d = haversine(prev.lat, prev.lng, cur.lat, cur.lng);
+          if (d < 5) distKm += d;
+          if (spd == null) {
+            const dtH = (cur.t - prev.t) / 3600000;
+            spd = dtH > 0 ? Math.min(120, d / dtH) : 0;
+          }
+        } else if (spd == null) {
+          spd = 0;
+        }
+        pts.push({ lat: cur.lat, lng: cur.lng, t: cur.t, spd: +spd.toFixed(1), acc: 8 });
+      }
+
+      const idles = [];
+      let cand = null;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.spd <= cfg.idleSpeed) {
+          if (!cand) cand = { startIdx: i, lat: p.lat, lng: p.lng, startT: p.t };
+        } else if (cand) {
+          const dur = Math.round((pts[i - 1].t - cand.startT) / 1000);
+          if (dur >= cfg.minIdleSec) {
+            idles.push({ id: 'imp-' + i, lat: cand.lat, lng: cand.lng, startT: cand.startT, endT: pts[i - 1].t, durSec: dur, reason: 'Unclassified' });
+          }
+          cand = null;
+        }
+      }
+      if (cand) {
+        const dur = Math.round((pts[pts.length - 1].t - cand.startT) / 1000);
+        if (dur >= cfg.minIdleSec) {
+          idles.push({ id: 'imp-end', lat: cand.lat, lng: cand.lng, startT: cand.startT, endT: pts[pts.length - 1].t, durSec: dur, reason: 'Unclassified' });
+        }
+      }
+
+      const tipperNo = (prompt('Tipper No. for imported route:', file.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 18)) || 'IMPORTED').trim().toUpperCase();
+      const contractor = (prompt('Contractor name for imported route:', document.getElementById('contractor').value.trim() || 'KKR') || 'GENERAL').trim().toUpperCase();
+      const totalSec = Math.max(0, Math.round((pts[pts.length - 1].t - pts[0].t) / 1000));
+      const idleSec = idles.reduce((s, x) => s + x.durSec, 0);
+
+      const newTrip = {
+        id: 'import-' + Date.now(),
+        tipperNo, contractor,
+        shift: document.getElementById('shiftSel').value,
+        note: 'Imported: ' + file.name,
+        startTime: pts[0].t, endTime: pts[pts.length - 1].t,
+        distKm: +distKm.toFixed(3),
+        totalSec, moveSec: Math.max(0, totalSec - idleSec), idleSec,
+        points: pts, idles,
+        notes: [{ lat: pts[0].lat, lng: pts[0].lng, t: pts[0].t, text: 'Imported start' }]
+      };
+      trips.unshift(newTrip);
+      saveTrips();
+      selectedTripId = newTrip.id;
+      renderTripList();
+      renderReviewDetail();
+      toast(`Imported ${pts.length} pts • ${idles.length} idle stops found`);
+    };
+    reader.readAsText(file);
+  }
+
+  // Event bindings
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'review') { renderTripList(); renderReviewDetail(); }
+      if (btn.dataset.tab === 'record' && liveMap) setTimeout(() => liveMap.invalidateSize(), 100);
+    };
+  });
+
+  document.querySelectorAll('.layer-btn').forEach(btn => {
+    btn.onclick = () => {
+      const m = btn.dataset.map, l = btn.dataset.layer;
+      document.querySelectorAll(`.layer-btn[data-map="${m}"]`).forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      if (m === 'live' && liveTile) liveTile.setUrl(TILE_URLS[l]);
+      if (m === 'rev' && revTile) revTile.setUrl(TILE_URLS[l]);
+    };
+  });
+
+  document.getElementById('btnStart').onclick = () => startRecording(false);
+  document.getElementById('btnDemo').onclick = () => startRecording(true);
+  document.getElementById('btnStop').onclick = stopAndSave;
+  document.getElementById('btnPause').onclick = () => {
+    if (recState === 'recording') { recState = 'paused'; setStatus('PAUSED', 'paused'); }
+    else if (recState === 'paused') { recState = 'recording'; setStatus('RECORDING', 'rec'); }
+    updateRecButtons();
+  };
+  document.getElementById('btnManualIdle').onclick = () => {
+    isManualIdle = !isManualIdle;
+    if (isManualIdle && lastAcceptedPt) {
+      idleCandidateStart = Date.now();
+      activeIdle = {
+        id: 'idle-m-' + Date.now(), lat: lastAcceptedPt.lat, lng: lastAcceptedPt.lng,
+        startT: Date.now(), endT: Date.now(), durSec: 0, reason: selectedLiveReason
+      };
+      currentTrip.idles.push(activeIdle);
+      setStatus('IDLE', 'idle');
+      toast('Manual idle started');
+    } else {
+      activeIdle = null; idleCandidateStart = null;
+      setStatus('MOVING', 'moving');
+      toast('Manual idle ended');
+    }
+    updateRecButtons();
+  };
+  document.getElementById('btnAddStop').onclick = () => {
+    if (!currentTrip || !lastAcceptedPt) { toast('Waiting for GPS point'); return; }
+    const text = prompt('Enter stop / landmark note:');
+    if (text && text.trim()) {
+      currentTrip.notes.push({ lat: lastAcceptedPt.lat, lng: lastAcceptedPt.lng, t: Date.now(), text: text.trim() });
+      toast('Note saved on route');
+    }
+  };
+
+  document.getElementById('filterQuery').oninput = renderTripList;
+  document.getElementById('filterContractor').oninput = renderTripList;
+  document.getElementById('btnReplay').onclick = toggleReplay;
+  document.getElementById('replaySlider').oninput = e => {
+    const trip = getSelectedTrip();
+    if (!trip || !trip.points) return;
+    applyReplayFrame(trip, +e.target.value);
+  };
+  document.getElementById('btnReplayPrev').onclick = () => {
+    const trip = getSelectedTrip();
+    if (trip && trip.points && trip.points.length) applyReplayFrame(trip, replayIdx - 1);
+  };
+  document.getElementById('btnReplayNext').onclick = () => {
+    const trip = getSelectedTrip();
+    if (trip && trip.points && trip.points.length) applyReplayFrame(trip, replayIdx + 1);
+  };
+  document.getElementById('btnReplayFollow').onclick = () => {
+    replayFollow = !replayFollow;
+    const b = document.getElementById('btnReplayFollow');
+    b.classList.toggle('btn-blue', replayFollow);
+    b.classList.toggle('btn-ghost', !replayFollow);
+    toast(replayFollow ? 'Map follow ON' : 'Map follow OFF');
+  };
+  document.getElementById('btnEditTrip').onclick = () => {
+    const t = getSelectedTrip();
+    if (!t) return;
+    const newTip = prompt('Edit Tipper No.:', t.tipperNo);
+    if (newTip === null) return;
+    const newCon = prompt('Edit Contractor:', t.contractor);
+    if (newCon === null) return;
+    t.tipperNo = (newTip.trim() || t.tipperNo).toUpperCase();
+    t.contractor = (newCon.trim() || t.contractor).toUpperCase();
+    saveTrips();
+    renderTripList();
+    renderReviewDetail();
+    toast('Tipper & contractor updated');
+  };
+  document.getElementById('btnDelTrip').onclick = () => {
+    const t = getSelectedTrip();
+    if (!t || !confirm(`Delete trip ${t.tipperNo}?`)) return;
+    trips = trips.filter(x => x.id !== t.id);
+    saveTrips();
+    selectedTripId = trips[0] ? trips[0].id : null;
+    renderTripList();
+    renderReviewDetail();
+    toast('Trip deleted');
+  };
+
+  document.getElementById('btnExpCSV').onclick = () => { const t = getSelectedTrip(); if (t) exportCSV(t); };
+  document.getElementById('btnShareTrip').onclick = () => {
+    const t = getSelectedTrip();
+    if (!t) return;
+    const rows = [['TipperNo','Contractor','Shift','Type','Start','End','DurationSec','SpeedKmh','Lat','Lng','ReasonOrNote']];
+    (t.points || []).forEach(p => rows.push([t.tipperNo, t.contractor, t.shift, 'TRACK', new Date(p.t).toISOString(), '', '', p.spd, p.lat, p.lng, '']));
+    (t.idles || []).forEach(s => rows.push([t.tipperNo, t.contractor, t.shift, 'IDLE', new Date(s.startT).toISOString(), new Date(s.endT || s.startT).toISOString(), s.durSec, 0, s.lat, s.lng, s.reason]));
+    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    downloadFile(`${t.tipperNo}_${t.contractor}_log.csv`, csv, 'text/csv', true);
+  };
+  document.getElementById('btnExpGPX').onclick = () => { const t = getSelectedTrip(); if (t) exportGPX(t); };
+  document.getElementById('btnExpKML').onclick = () => { const t = getSelectedTrip(); if (t) exportKML(t); };
+  document.getElementById('btnExpJSON').onclick = () => {
+    const t = getSelectedTrip();
+    if (t) downloadFile(`${t.tipperNo}_${t.contractor}.json`, JSON.stringify(t, null, 2), 'application/json');
+  };
+
+  // Settings
+  document.getElementById('setAccuracy').value = cfg.accuracy;
+  document.getElementById('setIdleSpeed').value = cfg.idleSpeed;
+  document.getElementById('setMinIdle').value = cfg.minIdleSec;
+  document.getElementById('btnSaveSettings').onclick = () => {
+    cfg.accuracy = document.getElementById('setAccuracy').value;
+    cfg.idleSpeed = parseFloat(document.getElementById('setIdleSpeed').value) || 2.0;
+    cfg.minIdleSec = parseInt(document.getElementById('setMinIdle').value, 10) || 15;
+    saveCfg();
+    toast('Settings saved');
+  };
+  document.getElementById('btnBackupAll').onclick = () => downloadFile('tipper-routes-backup.json', JSON.stringify(trips, null, 2), 'application/json');
+  document.getElementById('inpRestore').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data)) { trips = data; saveTrips(); renderTripList(); toast('Backup restored'); }
+      } catch { toast('Invalid JSON file'); }
+    };
+    reader.readAsText(file);
+  };
+  document.getElementById('inpImportRoute').onchange = e => {
+    const file = e.target.files[0];
+    if (file) importRouteFile(file);
+    e.target.value = '';
+  };
+  document.getElementById('btnResetSamples').onclick = () => {
+    trips = buildSampleTrips().concat(trips.filter(t => !t.id.startsWith('sample-')));
+    saveTrips();
+    selectedTripId = trips[0].id;
+    renderTripList();
+    toast('Sample trips loaded');
+  };
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  const btnReqStorage = document.getElementById('btnReqStorage');
+  if (btnReqStorage) btnReqStorage.onclick = requestStorageAccess;
+  const btnRefreshFiles = document.getElementById('btnRefreshFiles');
+  if (btnRefreshFiles) btnRefreshFiles.onclick = renderSavedFiles;
+  renderLiveReasonChips();
+  renderSavedFiles();
+  initMaps();
+  renderTripList();
+})();
+</script>
 </body>
 </html>

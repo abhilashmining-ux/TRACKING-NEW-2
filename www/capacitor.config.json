@@ -1,0 +1,9 @@
+{
+  "appId": "com.cpmines.tipperrouterecorder",
+  "appName": "Tipper Route Recorder",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}

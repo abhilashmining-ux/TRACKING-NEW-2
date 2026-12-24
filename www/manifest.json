@@ -1,22 +1,21 @@
 {
-  "name": "IdleTrack — Route & Idle Time Recorder",
-  "short_name": "IdleTrack",
-  "description": "Daily GPS route recorder with automatic idle time tracking, reason tagging, history, and CSV/GPX exports.",
+  "name": "Tipper Route Recorder",
+  "short_name": "TipperTrack",
+  "description": "GPS Route & Idle-Time Recorder for Tipper Fleet Operations",
   "start_url": "./index.html",
-  "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
   "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "theme_color": "#f59e0b",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
